@@ -1,0 +1,7 @@
+{ "id": "t0sample", "custom_id": "DEM-101", "name": "Show the total of an order", "url": "https://app.clickup.com/t/t0sample", "status": { "status": "Open" }, "priority": { "id": "2" }, "date_created": "1798448400000", "text_content": "Made-up sample.",
+  "custom_fields": [
+    { "name": "Command", "type": "drop_down", "value": 0, "type_config": { "options": [{ "id": "c0", "name": "Ready", "orderindex": 0 }, { "id": "c1", "name": "Hold", "orderindex": 1 }, { "id": "c2", "name": "Resume", "orderindex": 2 }, { "id": "c3", "name": "Cancel", "orderindex": 3 }, { "id": "c4", "name": "Reassign", "orderindex": 4 }, { "id": "c5", "name": "Retry", "orderindex": 5 }] } },
+    { "name": "Project", "type": "drop_down", "value": 0, "type_config": { "options": [{ "id": "p0", "name": "shop", "orderindex": 0 }] } },
+    { "name": "Weight", "type": "number", "value": "1" }, { "name": "Scope", "type": "number", "value": "1" }, { "name": "Approved scope", "type": "number", "value": "1" },
+    { "name": "Acceptance criteria", "type": "text", "value": "1. The total is shown." }, { "name": "Engineer", "type": "users" }, { "name": "Session stopped", "type": "checkbox" }
+  ] }

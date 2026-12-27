@@ -1,0 +1,32 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  Tells Showrunner when a CloudWatch alarm of this region begins or ends. It changes no alarm, reads nothing else and gives nobody any right in this account.
+  Delete the stack to stop it.
+Parameters:
+  Address:
+    Type: String
+    Description: Filled in by Showrunner. Whoever knows it can report alarms to Showrunner, and nothing else.
+    AllowedPattern: "https://[A-Za-z0-9./_-]+/dispatch/alarm/[A-Za-z0-9_-]{32,128}"
+Resources:
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription: [{ Protocol: https, Endpoint: !Ref Address }]
+  Allow:
+    Type: AWS::SNS::TopicPolicy
+    Properties:
+      Topics: [!Ref Alarms]
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement: [{ Sid: EventsOnly, Effect: Allow, Principal: { Service: events.amazonaws.com }, Action: "sns:Publish", Resource: !Ref Alarms }]
+  Rule:
+    Type: AWS::Events::Rule
+    Properties:
+      Description: CloudWatch alarms for Showrunner, without the ones that only steer automatic scaling
+      EventPattern:
+        source: [aws.cloudwatch]
+        detail-type: [CloudWatch Alarm State Change]
+        detail:
+          alarmName: [{ anything-but: { prefix: TargetTracking- } }]
+          state: { value: [ALARM, OK] }
+      Targets: [{ Id: showrunner, Arn: !Ref Alarms }]

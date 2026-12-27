@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+evidence/
+test-results/
+playwright-report/
+.tmp/
+.tmp*
+
+# Supabase link, made on each computer
+telemetry/supabase/.temp/
+
+# Words that must never get into this repository (customers, people, account numbers), for scripts/clean.ts
+.private-words

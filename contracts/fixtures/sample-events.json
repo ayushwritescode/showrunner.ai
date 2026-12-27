@@ -1,0 +1,554 @@
+[
+  {
+    "v": 1,
+    "id": "evt-001",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 1,
+    "at": "2026-12-25T09:00:15Z",
+    "type": "attempt.started",
+    "data": {
+      "fde": "Demo FDE",
+      "ticket": "DEM-101",
+      "vm": "demo-vm-1"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-002",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 2,
+    "at": "2026-12-25T09:00:30Z",
+    "type": "run.started",
+    "data": {
+      "purpose": "implementation",
+      "previous_run": null
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-003",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 3,
+    "at": "2026-12-25T09:00:45Z",
+    "type": "node.started",
+    "data": {
+      "role": "Builder"
+    },
+    "node": "builder-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-004",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 4,
+    "at": "2026-12-25T09:01:00Z",
+    "type": "node.started",
+    "data": {
+      "role": "Reviewer"
+    },
+    "node": "review-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-005",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 5,
+    "at": "2026-12-25T09:01:15Z",
+    "type": "message.sent",
+    "data": {
+      "message_id": "request-1",
+      "body": "Review the updated order tests.",
+      "classification": "redacted"
+    },
+    "node": "builder-1",
+    "to": "review-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-006",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 6,
+    "at": "2026-12-25T09:01:30Z",
+    "type": "finding.raised",
+    "data": {
+      "finding_id": "finding-11",
+      "summary": "Include the orders without a discount."
+    },
+    "node": "review-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-007",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 7,
+    "at": "2026-12-25T09:01:45Z",
+    "type": "message.sent",
+    "data": {
+      "body": "Include the orders without a discount.",
+      "finding_id": "finding-11",
+      "message_id": "return-1",
+      "classification": "redacted"
+    },
+    "node": "review-1",
+    "to": "builder-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-008",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 8,
+    "at": "2026-12-25T09:02:00Z",
+    "type": "correction.requested",
+    "data": {
+      "finding_id": "finding-11",
+      "next_run": "r2"
+    },
+    "node": "review-1",
+    "to": "builder-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-009",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 9,
+    "at": "2026-12-25T09:02:15Z",
+    "type": "node.finished",
+    "data": {
+      "verdict": "returned"
+    },
+    "node": "review-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-010",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 10,
+    "at": "2026-12-25T09:02:30Z",
+    "type": "node.finished",
+    "data": {},
+    "node": "builder-1"
+  },
+  {
+    "v": 1,
+    "id": "evt-011",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r1",
+    "source": "claude",
+    "seq": 11,
+    "at": "2026-12-25T09:02:45Z",
+    "type": "run.finished",
+    "data": {
+      "outcome": "correction"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-012",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 12,
+    "at": "2026-12-25T09:03:00Z",
+    "type": "run.started",
+    "data": {
+      "purpose": "correction",
+      "previous_run": "r1"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-013",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 13,
+    "at": "2026-12-25T09:03:15Z",
+    "type": "node.started",
+    "data": {
+      "role": "Builder"
+    },
+    "node": "builder-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-014",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 14,
+    "at": "2026-12-25T09:03:30Z",
+    "type": "finding.resolved",
+    "data": {
+      "finding_id": "finding-11",
+      "summary": "Added test and updated evidence"
+    },
+    "node": "builder-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-015",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 15,
+    "at": "2026-12-25T09:03:45Z",
+    "type": "node.started",
+    "data": {
+      "role": "Reviewer"
+    },
+    "node": "review-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-016",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 16,
+    "at": "2026-12-25T09:04:00Z",
+    "type": "message.sent",
+    "data": {
+      "message_id": "request-2",
+      "body": "Review the updated order tests.",
+      "classification": "redacted"
+    },
+    "node": "builder-2",
+    "to": "review-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-017",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 17,
+    "at": "2026-12-25T09:04:15Z",
+    "type": "finding.raised",
+    "data": {
+      "finding_id": "finding-17",
+      "summary": "The two empty orders need a test of their own."
+    },
+    "node": "review-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-018",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 18,
+    "at": "2026-12-25T09:04:30Z",
+    "type": "message.sent",
+    "data": {
+      "body": "The two empty orders need a test of their own.",
+      "finding_id": "finding-17",
+      "message_id": "return-2",
+      "classification": "redacted"
+    },
+    "node": "review-2",
+    "to": "builder-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-019",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 19,
+    "at": "2026-12-25T09:04:45Z",
+    "type": "correction.requested",
+    "data": {
+      "finding_id": "finding-17",
+      "next_run": "r3"
+    },
+    "node": "review-2",
+    "to": "builder-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-020",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 20,
+    "at": "2026-12-25T09:05:00Z",
+    "type": "node.finished",
+    "data": {
+      "verdict": "returned"
+    },
+    "node": "review-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-021",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 21,
+    "at": "2026-12-25T09:05:15Z",
+    "type": "node.finished",
+    "data": {},
+    "node": "builder-2"
+  },
+  {
+    "v": 1,
+    "id": "evt-022",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r2",
+    "source": "claude",
+    "seq": 22,
+    "at": "2026-12-25T09:05:30Z",
+    "type": "run.finished",
+    "data": {
+      "outcome": "correction"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-023",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 23,
+    "at": "2026-12-25T09:05:45Z",
+    "type": "run.started",
+    "data": {
+      "purpose": "correction",
+      "previous_run": "r2"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-024",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 24,
+    "at": "2026-12-25T09:06:00Z",
+    "type": "node.started",
+    "data": {
+      "role": "Builder"
+    },
+    "node": "builder-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-025",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 25,
+    "at": "2026-12-25T09:06:15Z",
+    "type": "finding.resolved",
+    "data": {
+      "finding_id": "finding-17",
+      "summary": "Added test and updated evidence"
+    },
+    "node": "builder-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-026",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 26,
+    "at": "2026-12-25T09:06:30Z",
+    "type": "node.started",
+    "data": {
+      "role": "Reviewer"
+    },
+    "node": "review-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-027",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 27,
+    "at": "2026-12-25T09:06:45Z",
+    "type": "message.sent",
+    "data": {
+      "message_id": "request-3",
+      "body": "Review the updated order tests.",
+      "classification": "redacted"
+    },
+    "node": "builder-3",
+    "to": "review-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-028",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 28,
+    "at": "2026-12-25T09:07:00Z",
+    "type": "node.finished",
+    "data": {
+      "verdict": "accepted"
+    },
+    "node": "review-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-029",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 29,
+    "at": "2026-12-25T09:07:15Z",
+    "type": "node.finished",
+    "data": {},
+    "node": "builder-3"
+  },
+  {
+    "v": 1,
+    "id": "evt-030",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 30,
+    "at": "2026-12-25T09:07:30Z",
+    "type": "node.started",
+    "data": {
+      "role": "Staging"
+    },
+    "node": "stage"
+  },
+  {
+    "v": 1,
+    "id": "evt-031",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "github",
+    "seq": 31,
+    "at": "2026-12-25T09:07:45Z",
+    "type": "deployment.ready",
+    "data": {
+      "revision": "demo-sha-3"
+    },
+    "node": "stage"
+  },
+  {
+    "v": 1,
+    "id": "evt-032",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 32,
+    "at": "2026-12-25T09:08:00Z",
+    "type": "staging.verified",
+    "data": {
+      "revision": "demo-sha-3",
+      "vm": "demo-vm-1"
+    },
+    "node": "stage"
+  },
+  {
+    "v": 1,
+    "id": "evt-033",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 33,
+    "at": "2026-12-25T09:08:15Z",
+    "type": "node.finished",
+    "data": {},
+    "node": "stage"
+  },
+  {
+    "v": 1,
+    "id": "evt-034",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "github",
+    "seq": 34,
+    "at": "2026-12-25T09:08:30Z",
+    "type": "production_pr.opened",
+    "data": {
+      "approval": "pending"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-035",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 35,
+    "at": "2026-12-25T09:08:45Z",
+    "type": "run.finished",
+    "data": {
+      "outcome": "awaiting human"
+    }
+  },
+  {
+    "v": 1,
+    "id": "evt-036",
+    "workflow": "wf-DEM-101-01",
+    "attempt": "a1",
+    "run": "r3",
+    "source": "claude",
+    "seq": 36,
+    "at": "2026-12-25T09:09:00Z",
+    "type": "attempt.ended",
+    "data": {}
+  }
+]

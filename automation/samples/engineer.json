@@ -1,0 +1,4 @@
+{ "id": "t0engineer", "name": "Demo Engineer", "custom_fields": [
+    { "name": "Engineer", "type": "users", "value": [{ "id": 1001 }] }, { "name": "Available", "type": "checkbox", "value": "true" }, { "name": "Paused", "type": "checkbox", "value": "false" },
+    { "name": "Projects", "type": "labels", "value": ["l0"], "type_config": { "options": [{ "id": "l0", "label": "shop" }, { "id": "l1", "label": "trips" }] } }, { "name": "Points", "type": "number", "value": "3" }, { "name": "Most teams", "type": "number", "value": "2" }
+  ] }

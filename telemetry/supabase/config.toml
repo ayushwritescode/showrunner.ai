@@ -1,0 +1,14 @@
+project_id = "showrunner"
+
+[auth]
+enable_signup = false
+
+[functions.events]
+# The intake checks its own keys, which are not Supabase sign-ins.
+verify_jwt = false
+entrypoint = "./functions/events/index.js"
+
+[functions.dispatch]
+# It checks its own keys too.
+verify_jwt = false
+entrypoint = "./functions/dispatch/index.js"
