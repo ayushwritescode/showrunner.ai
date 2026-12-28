@@ -167,6 +167,16 @@ test("the migration fills what is listed and leaves a cleaned history alone", as
   // What was cleaned has nothing to read from, so it stays empty and the rest of its line stays as it was.
   assert.deepEqual(await all(), before.map(r => (r.workflow === "wf-old" ? { ...r, agents: [] } : r)));
 });
+test("the note in the list is the newest run's, although every session counts its reports from one", async () => {
+  const say = (id: string, attempt: string, seq: number, type: string, data: object, more = {}) => ({ v: 1, id: `note-${id}`, workflow: "wf-note", attempt, source: "claude", seq, at: "2026-12-28T10:00:00Z", type, data, ...more });
+  const listed = async () => (await pool.query("select activity, role from workflow_summaries where workflow = 'wf-note'")).rows[0], both = async () => { const s = await listed(); assert.equal(s.activity ?? undefined, project(await load("wf-note"))!.lastActivity); return s.activity; };
+  await send(KEY.claude, [say("1", "a1", 1, "attempt.started", { ticket: "N-1" }), say("2", "a1", 90, "heartbeat", { activity: "Stopped, waits for a person" })]); assert.equal(await both(), "Stopped, waits for a person");
+  await send(KEY.claude, [say("3", "a2", 1, "attempt.started", { ticket: "N-1" }), say("4", "a2", 2, "node.started", { role: "Security" }, { run: "r1", node: "sec-1" })]); assert.equal(await both(), "Security");
+  await send(KEY.claude, [say("5", "a2", 3, "heartbeat", { activity: "security started" })]); assert.equal(await both(), "security started");
+  // What was listed wrongly before is put right, and nothing else changes.
+  const all = async () => (await pool.query("select * from workflow_summaries order by org, workflow")).rows, before = await all(); await pool.query("update workflow_summaries set activity = 'Stopped, waits for a person' where workflow = 'wf-note'");
+  const sql = read("../supabase/migrations/20261228220000_newest_note.sql"); await pool.query(sql.slice(sql.indexOf("update public.workflow_summaries s set activity"))); assert.deepEqual(await all(), before);
+});
 test("a workflow of a thousand events stays quick", async () => {
   const many: FactoryEvent[] = Array.from({ length: 1000 }, (_, i) => ({ v: 1, id: `big-${i}`, workflow: "wf-big", attempt: "a1", run: `r${1 + Math.floor(i / 100)}`, source: "claude", seq: i + 1, at: "2026-12-25T09:00:00Z",
     type: i % 2 ? "node.finished" : "node.started", node: `n-${Math.floor(i / 2)}`, data: i % 2 ? { verdict: "passed" } : { role: "Builder" } }));

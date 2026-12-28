@@ -38,7 +38,7 @@ export interface Run {
 }
 export interface Attempt {
   id: string; ordinal: number; owner?: string; session?: string; sessionUrl?: string; vm?: string; profile?: string;
-  started?: string; ended?: string; endReason?: string; lost: number; missing: number[]; vmMismatch: boolean;
+  started?: string; ended?: string; endReason?: string; /** why it stopped before it was finished, in the words that were reported */ stopped?: string; /** it opened its request into production */ requested?: boolean; lost: number; missing: number[]; vmMismatch: boolean;
 }
 export interface Workflow {
   id: string; ticket: string; title: string; project?: string; cycle: number; previous?: string; ticketUrl?: string; kind?: Kind;
@@ -209,6 +209,14 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
   }
 
   const attemptList = [...attempts.values()].sort((x, y) => x.ordinal - y.ordinal);
+  for (const [i, a] of attemptList.entries()) {
+    const of = (x: Attempt) => events.find(e => e.attempt === x.id)!.cursor, from = of(a), to = attemptList[i + 1] ? of(attemptList[i + 1]!) : Infinity, mine = events.filter(e => e.attempt === a.id);
+    if (mine.some(e => e.type === "production_pr.opened")) { a.requested = true; continue; }
+    // The session's own words are the fullest; what the server or a person said about it stands in the ticket's state.
+    const said = events.filter(e => e.type === "workflow.state" && e.cursor > from && e.cursor < to && e.data.reason), state = (said.findLast(e => e.data.state === "Needs attention") ?? said.findLast(e => e.data.state === "On hold"))?.data.reason as string | undefined;
+    const own = mine.findLast(e => e.type === "attempt.ended" && e.source === "claude" && e.data.reason && e.data.reason !== "Finished")?.data.reason as string | undefined, prefix = "The session stopped: ";
+    a.stopped = state && !state.startsWith(prefix) ? state : own ?? state?.slice(prefix.length);
+  }
   const current = attemptList.at(-1);
   const queued = last("workflow.queued"), owner = last("owner.assigned"), stated = last("workflow.state"), prod = last("production_pr.opened");
   const verified = last("staging.verified", e => e.attempt === current?.id), deployed = last("deployment.ready", e => e.attempt === current?.id);
@@ -241,7 +249,7 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
     nodes: [...nodes.values()].sort((a, b) => a.first - b.first), edges: [...edges.values()].sort((a, b) => a.first - b.first),
     findings: [...findings.values()],
     corrections: new Set(events.filter(e => e.type === "correction.requested").map(e => `${e.attempt}/${e.data.next_run}`)).size,
-    cursor: events.at(-1)!.cursor, lastReceived: events.at(-1)!.received_at, lastActivity: last("heartbeat")?.data.activity ?? running.at(-1)?.role, incomplete,
+    cursor: events.at(-1)!.cursor, lastReceived: events.at(-1)!.received_at, lastActivity: last("heartbeat", e => e.attempt === current?.id)?.data.activity ?? running.at(-1)?.role, incomplete,
     active: !!current && !current.ended && !ENDED_STATES.includes(state),
     production: prod ? { approval: prod.data.approval, url: prod.data.url } : undefined,
     deployed: deployed?.data.revision, stagingVerified: verified ? { revision: verified.data.revision, by: verified.source } : undefined,

@@ -2,7 +2,7 @@ import { Long, Prose } from "./Parts.tsx";
 import { useState, type ReactNode } from "react";
 import { compare, type FactoryEdge, type FactoryNode, type Finding, type Message, type Workflow } from "../../../contracts/project.ts";
 import { decisions, Proof, proofs, whole } from "./Decisions.tsx";
-import { after, builds, isJudge, mended, own, points, reasons, roundOf, standOf, type Reason } from "./sense.ts";
+import { after, builds, isJudge, mended, own, points, reasons, roundOf, standOf, whyCheck, type Reason } from "./sense.ts";
 import { called, duty } from "./names.ts";
 import { cycle, part, place, runOf, runTime, span, statusText } from "./view.ts";
 
@@ -103,7 +103,7 @@ function Step({ w, n, jump }: { w: Workflow; n: FactoryNode; jump: Jump }) {
     </div>
     <div id="tab-panel" role="tabpanel" aria-labelledby={`tab-${tab}`}>
       {tab === "Summary" && <>
-        {n.verdict === "returned" ? <><Returned w={w} n={n} jump={jump} />{all.seen.length > 0 && <><h3>What was tried and what was seen</h3><Proof n={all} /></>}</> : builds(n) ? <Built w={w} n={n} jump={jump} /> : <>
+        {whyCheck(w, n) && <><h3>Why this was checked again</h3><p>{whyCheck(w, n)!.text}</p></>}{n.verdict === "returned" ? <><Returned w={w} n={n} jump={jump} />{all.seen.length > 0 && <><h3>What was tried and what was seen</h3><Proof n={all} /></>}</> : builds(n) ? <Built w={w} n={n} jump={jump} /> : <>
           {n.verdict === "blocked" && <><h3>Why it could not be judged</h3><Points all={reasons(w, n)} /></>}
           {n.output && <>{decisions(w).includes(n) && <h3>What the decision says</h3>}<Points all={words(n.output)} /></>}
           {own(w, n).length > 0 && <><h3>What was found</h3><Findings w={w} all={own(w, n)} jump={jump} /></>}

@@ -1,7 +1,7 @@
 // Which part of a workflow is on the canvas, and where everything stands.
 import dagre from "@dagrejs/dagre";
 import { duty, stepOf } from "./names.ts";
-import { builds, gist, isJudge, more, roundOf, same } from "./sense.ts";
+import { builds, gist, isJudge, more, roundOf, same, whyCheck } from "./sense.ts";
 import type { FactoryEdge, FactoryNode, NodeStatus, Run, Workflow } from "../../../contracts/project.ts";
 
 export type Level = "run" | "detail";
@@ -72,7 +72,8 @@ export function picture(w: Workflow, level: Level, attempt?: string, tight = fal
     if (lines.some(l => l.to === n.key && ahead(l))) return;
     const alone = !lines.some(l => l.to === n.key || l.from === n.key), earlier = main.slice(0, i);
     // A second look follows the first one of the same role.
-    const first = isJudge(n) ? earlier.findLast(b => round(b) === round(n) && isJudge(b) && same(b, n)) : undefined; if (first) return void lines.push({ id: `then:${n.key}`, from: first.key, to: n.key, kind: "next" });
+    // Unless something was put on staging in between: then it looks at that.
+    const first = isJudge(n) ? earlier.findLast(b => round(b) === round(n) && (b.kind === "operation" || (isJudge(b) && same(b, n)))) : undefined; if (first && earlier.some(b => round(b) === round(n) && isJudge(b) && same(b, n))) return void lines.push({ id: `then:${n.key}`, from: first.key, to: n.key, kind: "next" });
     // A new round follows everybody whose work leads nowhere else.
     const ends = earlier.filter(b => (n.kind === "operation" && isJudge(b) && earlier.some(x => round(x) === round(n)) ? round(b) === round(n) : round(b) === round(n) - 1) && !lines.some(l => l.from === b.key)); if (ends.length > 1) return void ends.forEach(b => lines.push({ id: `then:${b.key}>${n.key}`, from: b.key, to: n.key, kind: "next" }));
     const before = (alone ? earlier.findLast(b => round(b) === round(n) && (n.kind === "operation" || ended(b, n))) : undefined) ?? earlier.findLast(b => round(b) < round(n));
@@ -84,7 +85,7 @@ export function picture(w: Workflow, level: Level, attempt?: string, tight = fal
   const pairs = new Set(lines.filter(l => l.kind !== "dependency").map(l => `${l.from}>${l.to}`)), kept = lines.filter(l => l.kind !== "dependency" || !pairs.has(`${l.from}>${l.to}`));
   const used = new Set(kept.flatMap(l => [l.from, l.to])), boxes = shown.filter(n => !n.placeholder || used.has(n.key)).map((n): Box => {
     const inside = own.filter(c => c.parent === n.id && c.run === n.run).length, counted = inside && level === "run" ? `${inside} inside` : undefined;
-    const twice = isJudge(n) && main.some(m => m !== n && roundOf(m) === roundOf(n) && m.logical === n.logical && m.first < n.first) ? "looked again" : undefined, on = kept.filter(l => l.from === n.key), left = n.verdict !== "returned" ? undefined
+    const twice = whyCheck(w, n)?.note, on = kept.filter(l => l.from === n.key), left = n.verdict !== "returned" ? undefined
       : on.length ? (on.every(l => l.kind === "next" && round(here.get(l.to)!) > round(n)) ? "went on without a repair" : undefined) : !w.active || n.attempt !== w.attempts.at(-1)?.id ? "not repaired in this run" : undefined;
     return { id: n.key, node: n, title: n.role, status: n.placeholder ? "unknown" : n.verdict === "blocked" ? "stopped" : n.status, x: 0, y: 0, w: W, h: tight ? 116 : H, sub: statusText(n), gist: gist(w, n), note: [round(n) > 0 && part(w, runOf(n)), duty(n), twice, more(w, n), left, counted].filter(Boolean).join(" · ") || undefined };
   });

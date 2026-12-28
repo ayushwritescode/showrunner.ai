@@ -55,6 +55,16 @@ test("the first page shows the runs of a ticket with their diagrams, below one a
   for (const s of await pane.locator(".still").all()) expect(await s.evaluate(e => { const w = e.querySelector(".drawn")!.getBoundingClientRect(); return [...e.querySelectorAll(".step")].every(b => { const r = b.getBoundingClientRect(); return r.left >= w.left && r.right <= w.right + 1 && r.top >= w.top - 1 && r.bottom <= w.bottom + 1; }) && e.querySelectorAll("svg > path").length > 0; })).toBe(true);
   await full(page); await expect(page).toHaveURL(/workflow=wf-DEM-101-01/); await page.goBack(); await expect(page.locator(".row.on")).toContainText("DEM-101");
 });
+test("a further run says why it began, and a second check why it was needed", async ({ page }) => {
+  await page.goto("/"); await page.evaluate(() => { const at = new Date().toISOString(), e = (n: number, attempt: string, type: string, data: object, node?: string) => (window as any).factory.add({ v: 1, id: `why-${n}`, workflow: "wf-WHY-1", attempt, run: "r1", node, source: "claude", seq: n, at, type, data });
+    e(1, "a1", "attempt.started", { ticket: "WHY-1" }); e(2, "a1", "run.started", { purpose: "implementation" });
+    ["one", "two"].forEach((revision, i) => { e(3 + 2 * i, "a1", "node.started", { role: "Security" }, `s-${i}`); e(4 + 2 * i, "a1", "node.finished", { verdict: "accepted", revision, output: "- Good." }, `s-${i}`); });
+    e(7, "a1", "attempt.ended", { reason: "One point could not be tried on staging." }); e(8, "a2", "attempt.started", {}); e(9, "a2", "run.started", { purpose: "implementation" }); e(10, "a2", "node.started", { role: "Security" }, "s-1"); });
+  await page.getByRole("button", { name: /WHY-1/ }).first().click(); const pane = chosen(page), first = pane.getByRole("region", { name: "Run 1" });
+  await expect(pane.getByRole("region", { name: "Run 2" })).toContainText("Why run 2: Run 1 stopped before it was finished, so the ticket was tried again. One point could not be tried on staging."); await expect(first.getByRole("heading", { level: 3 }).first()).toContainText("stopped before it was finished"); await expect(first).not.toContainText("Why run 1");
+  await first.locator(".step").filter({ hasText: "checks it with staging" }).click(); await expect(first).toContainText("Why this was checked again");
+  await pane.getByRole("button", { name: "Open full page" }).click(); await expect(page.locator(".whys")).toContainText("Why run 2:"); await page.getByRole("navigation", { name: "Runs" }).getByRole("button", { name: /Run 1/ }).click(); await expect(page.locator(".whys")).toContainText("Why it stopped: One point could not be tried on staging.");
+});
 test("the chosen ticket and its place stay while news arrive; older role names read like today's", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 320 }); await page.goto("/"); await page.getByRole("button", { name: /T-7/ }).click(); const pane = chosen(page); await expect(pane.getByRole("heading", { level: 3 })).toHaveText([/^Run 2/, /^Run 1/]);
   await expect(pane.locator(".still .step").first()).toBeVisible(); await pane.evaluate(e => { e.scrollTop = 50; }); const at = await pane.evaluate(e => e.scrollTop); expect(at).toBeGreaterThan(0);
@@ -107,7 +117,7 @@ test("parallel reviewers, relayed message, tools, first failure, comparison", as
   const pane = (await page.locator(".flow").boundingBox())!;
   for (const n of await page.locator('.react-flow__node[data-id^="a1/r1/"]').all()) { const b = (await n.boundingBox())!; expect(b.x).toBeGreaterThan(pane.x + 10); expect(b.x + b.width).toBeLessThan(pane.x + pane.width - 10); }
   expect((await page.locator(".react-flow__controls-button svg").first().boundingBox())!.width).toBeGreaterThan(8);
-  await expect(page.getByRole("navigation", { name: "Runs" }).getByRole("button", { name: /Run 1/ })).toContainText("No end reported · 1 correction");
+  await expect(page.getByRole("navigation", { name: "Runs" }).getByRole("button", { name: /Run 1/ })).toContainText("Stopped before it was finished · 1 correction");
   await page.screenshot({ path: "test-results/parallel.png" });
   await expect(badge(page, "a1/r1/build-1>a1/r1/security-1:needs")).toHaveCount(0); // a line that only says "waited for" has no number
   await page.getByRole("button", { name: "First failure" }).click();

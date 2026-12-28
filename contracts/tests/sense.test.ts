@@ -2,7 +2,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { told } from "../../apps/explorer/src/names.ts";
-import { after, builds, gist, isJudge, more, own, reasons, roundOf, standOf } from "../../apps/explorer/src/sense.ts";
+import { after, builds, gist, isJudge, more, own, reasons, roundOf, runEnd, standOf, whyCheck, whyRun } from "../../apps/explorer/src/sense.ts";
 import { picture } from "../../apps/explorer/src/view.ts";
 import type { FactoryEvent, StoredEvent } from "../events.ts";
 import { parallel } from "../fixtures/parallel.ts";
@@ -75,6 +75,25 @@ test("a remark of somebody who accepted is no return, and a look into an inciden
   const w = sense(make([["attempt.started", "a1"], begin("a1/r1", "implementation"), ...judge("a1/r1/review-1", "accepted"), begin("a1/r2", "correction"), ["correction.requested", "a1/r1/review-1", { next_run: "r2" }, "build-1"], ...judge("a1/r2/review-2")]), "remark");
   assert.deepEqual(picture(w, "run", "a1").lines.filter(l => l.label).map(l => [l.kind, l.label]), [["message", "remark"]]);
   assert.deepEqual(told(make([["attempt.started", "a1"], begin("a1/r1", "implementation"), ["node.started", "a1/r1/plan-1", { role: "Planner" }]]))!.nodes.map(n => n.role), ["Planner"]);
+});
+test("a further run says why it began, and an ended one how it ended", () => {
+  const stop = (n: number, reason: string): Say[] => [["heartbeat", `a${n}`], ["attempt.ended", `a${n}`, { reason }]], state = (s: string, reason?: string): Say => ["workflow.state", "//", { state: s, reason }];
+  const all: Say[] = [["attempt.started", "a1"], begin("a1/r1", "implementation"), ...judge("a1/r1/review-1", "accepted"), state("Needs attention", "The session stopped: One point could not"), ...stop(1, "One point could not be tried on staging."), ["attempt.ended", "a1", { reason: "Tried again" }], state("Queued", "Another ticket is being worked on"),
+    ["attempt.started", "a2"], begin("a2/r1", "implementation"), ["production_pr.opened", "a2/r1", { approval: "pending" }], ["attempt.ended", "a2", { reason: "Finished" }], ["attempt.started", "a3"], state("Needs attention", "The session did not answer"), ["attempt.started", "a4"], ["attempt.started", "a5"]];
+  const l = make(all).map(e => ({ ...e, attempt: e.attempt || undefined, run: e.run || undefined, node: e.node || undefined, source: e.type === "workflow.state" || (e.data as any).reason === "Tried again" ? "factory" : e.source })) as StoredEvent[], w = told(l)!;
+  assert.deepEqual(w.attempts.map(a => runEnd(w, a)), ["stopped before it was finished", "production request opened", "stopped before it was finished", "ended without saying how", undefined]);
+  assert.equal(whyRun(w, "a1"), undefined); assert.deepEqual(whyRun(w, "a2"), { lead: "Run 1 stopped before it was finished, so the ticket was tried again.", reason: "One point could not be tried on staging." });
+  assert.match(whyRun(w, "a3")!.lead, /Nobody recorded why/); assert.equal(whyRun(w, "a4")!.reason, "The session did not answer"); assert.match(whyRun(w, "a5")!.lead, /without saying how/);
+});
+test("whoever judges once more says why: a repair, or the change put together with staging", () => {
+  const at = (n: string, revision: string): Say[] => [["node.started", n, { role: "Security" }], ["node.finished", n, { verdict: "accepted", revision, output: "- Good." }]];
+  const w = told(make([["attempt.started", "a1"], begin("a1/r1", "implementation"), ...at("a1/r1/s-1", "one"), ...judge("a1/r1/review-1", "returned"), begin("a1/r2", "correction"), ...at("a1/r2/s-2", "two"), ...at("a1/r2/s-3", "three"), ...at("a1/r2/s-4", "three")]))!;
+  assert.deepEqual(["a1/r1/s-1", "a1/r2/s-2", "a1/r2/s-3", "a1/r2/s-4"].map(k => whyCheck(w, key(w, k))?.note), [undefined, "checks the repair", "checks it with staging", "looked again"]);
+  assert.equal(picture(w, "run", "a1").boxes.find(b => b.id === "a1/r2/s-2")!.note, "Correction 1 · checks the repair");
+});
+test("on staging the second look follows the second deployment", () => {
+  const w = told(make([["attempt.started", "a1"], begin("a1/r1", "staging"), ["deployment.ready", "a1/r1", { revision: "x" }], ...judge("a1/r1/review-1", "blocked"), ["deployment.ready", "a1/r1", { revision: "x" }], ...judge("a1/r1/review-2", "accepted")]))!, { boxes, lines } = picture(w, "run", "a1");
+  assert.deepEqual(boxes.map(b => lines.filter(l => l.from === b.id).length), [1, 1, 1, 0], "one straight line"); assert.equal(lines.find(l => l.to === "a1/r1/review-2")!.from, boxes[2]!.id);
 });
 test("each run keeps its own reasons, although every session counts its findings from one", () => {
   const w = told(make([...silent, ["attempt.ended", "a1"], ["attempt.started", "a2"], begin("a2/r1", "implementation"), ...judge("a2/r1/review-1", "returned"), ["finding.raised", "a2/r1/review-1", { finding_id: "f-1", summary: "Something else." }]]))!;

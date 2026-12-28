@@ -10,6 +10,7 @@ import { Avatar, isStale, Long, NOBODY, Pill, Project } from "./Parts.tsx";
 import { standing } from "./standing.ts";
 import { Still } from "./Still.tsx";
 import { cycle, picture } from "./view.ts";
+import { runEnd, whyRun } from "./sense.ts";
 import { Brand, Icon } from "./icons.tsx";
 
 /** What was clicked, and below which diagram its details stand. */
@@ -28,9 +29,15 @@ export function Peek({ source, row, names, own, now, full, turn }: Props) {
       <p className="line"><button className="main" onClick={full}>Open full page</button>{turn && <><button disabled={!before} onClick={before} aria-label="Previous ticket"><Icon name="back" />Previous</button><button disabled={!after} onClick={after} aria-label="Next ticket">Next</button></>}</p></header>
     {error === "denied" ? say("You can see the summary of this ticket, but not its details.") : !events ? say(error ? `Could not load: ${error}. Trying again.` : "Loading…") : !w?.runs.length ? say("No agent has worked on this here yet. Its runs appear here as soon as a team starts.")
       : [...w.attempts].reverse().map(a => { const again = w.runs.filter(r => r.attempt === a.id && r.purpose === "correction").length; return <section key={a.id} className="cycle" aria-label={cycle(a.id)} ref={e => { if (e) parts.current.set(a.id, e); else parts.current.delete(a.id); }}>
-        <h3>{cycle(a.id)}<small>{a.started && new Date(a.started).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{again > 0 && ` · ${again} ${again === 1 ? "correction" : "corrections"}`}{a.ended ? "" : a === w.attempts.at(-1) && w.active ? " · at work" : ""}</small></h3>
+        <h3>{cycle(a.id)}<small>{a.started && new Date(a.started).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{again > 0 && ` · ${again} ${again === 1 ? "correction" : "corrections"}`}{!a.ended && a === w.attempts.at(-1) ? w.active && " · at work" : ` · ${runEnd(w, a)}`}</small></h3>
+        <WhyRun w={w} id={a.id} />
         <Drawn w={w} id={a.id} pick={pick?.under === a.id ? pick : undefined} set={setPick} jump={jump} /></section>; })}
   </>;
+}
+/** What a reader asks first when there is a further run: why. In a view of one run alone, also why that one stopped. */
+export function WhyRun({ w, id, alone }: { w: Workflow; id: string; alone?: boolean }) {
+  const why = whyRun(w, id), a = w.attempts.find(a => a.id === id), over = alone && a !== w.attempts.at(-1) && !a?.requested ? a?.stopped : undefined;
+  return <>{why && <p className="why"><b>Why {cycle(id).toLowerCase()}:</b> {why.lead}{why.reason && <> <Long text={why.reason} max={260} /></>}</p>}{over && <p className="why"><b>Why it stopped:</b> <Long text={over} max={260} /></p>}</>;
 }
 function Drawn({ w, id, pick, set, jump }: { w: Workflow; id: string; pick?: Pick; set: (p?: Pick) => void; jump: Jump }) {
   const { boxes, lines } = useMemo(() => picture(w, "run", id, true), [w, id]), node = w.nodes.find(n => n.key === pick?.node), edge = w.edges.find(e => e.key === pick?.edge);

@@ -1,7 +1,7 @@
 // Makes the reports of a session readable as a story: who built, who judged it, why it went back, and who repaired it.
 // Nothing is invented here. A step that nobody announced is marked as such and gets no time, no result and no evidence.
 import { judges } from "../../../contracts/roles.ts";
-import type { FactoryEdge, FactoryNode, Finding, Run, Workflow } from "../../../contracts/project.ts";
+import type { Attempt, FactoryEdge, FactoryNode, Finding, Run, Workflow } from "../../../contracts/project.ts";
 
 export const roundOf = (n: Pick<FactoryNode, "attempt" | "run">) => `${n.attempt}/${n.run}`;
 export const builds = (n: Pick<FactoryNode, "role">) => /build/i.test(n.role);
@@ -107,4 +107,20 @@ export function standOf(w: Workflow, f: Finding): string {
   const from = w.nodes.find(n => n.key === f.raisedBy), next = from && after(w, from);
   if (f.state === "open") return next?.over ? "Not repaired in this run" : "Being repaired";
   return next?.again?.status === "running" ? "Repaired, being checked again" : next?.over ? "Repaired, not checked again in this run" : "Repaired, waits to be checked again";
+}
+/** How a run ended, in a few words. Nothing while it is at work. */
+export const runEnd = (w: Workflow, a: Attempt) => (!a.ended && a === w.attempts.at(-1) ? undefined : a.requested ? "production request opened" : a.stopped ? "stopped before it was finished" : "ended without saying how");
+/** Why a further run began although there was one before: what kept that one from being finished. */
+export function whyRun(w: Workflow, id: string): { lead: string; reason?: string } | undefined {
+  const i = w.attempts.findIndex(a => a.id === id), p = w.attempts[i - 1]; if (!p) return;
+  const run = `Run ${p.ordinal}`;
+  return p.requested ? { lead: `${run} had opened its production request. Nobody recorded why the ticket was started again.` } : p.stopped ? { lead: `${run} stopped before it was finished, so the ticket was tried again.`, reason: p.stopped } : { lead: `${run} ended without saying how, so the ticket was tried again.` };
+}
+/** Why somebody judges here although the change had been judged before: new code needs a new verdict. */
+export function whyCheck(w: Workflow, n: FactoryNode): { note: string; text: string } | undefined {
+  if (!isJudge(n)) return;
+  const here = w.nodes.filter(m => roundOf(m) === roundOf(n) && m.first < n.first), before = here.findLast(m => isJudge(m) && same(m, n)), run = w.runs.find(r => r.key === roundOf(n));
+  if (before) return run?.purpose !== "staging" && before.verdict === "accepted" && before.revision && n.revision && before.revision !== n.revision
+    ? { note: "checks it with staging", text: "The same change was put together with what is already on staging. That is new code, so it is judged again before it is merged." } : { note: "looked again", text: "The same reviewer looked at this once more." };
+  return run?.purpose === "correction" && here.some(builds) ? { note: "checks the repair", text: "The builder changed the code. A verdict counts only for the code it was given for, so the reviewers look again, also those who had accepted before." } : undefined;
 }
