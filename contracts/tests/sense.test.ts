@@ -78,12 +78,16 @@ test("a remark of somebody who accepted is no return, and a look into an inciden
 });
 test("a further run says why it began, and an ended one how it ended", () => {
   const stop = (n: number, reason: string): Say[] => [["heartbeat", `a${n}`], ["attempt.ended", `a${n}`, { reason }]], state = (s: string, reason?: string): Say => ["workflow.state", "//", { state: s, reason }];
-  const all: Say[] = [["attempt.started", "a1"], begin("a1/r1", "implementation"), ...judge("a1/r1/review-1", "accepted"), state("Needs attention", "The session stopped: One point could not"), ...stop(1, "One point could not be tried on staging."), ["attempt.ended", "a1", { reason: "Tried again" }], state("Queued", "Another ticket is being worked on"),
+  const all: Say[] = [["attempt.started", "a1"], begin("a1/r1", "implementation"), ...judge("a1/r1/review-1", "accepted"), state("Needs attention", "The session stopped: One point could not"), ...stop(1, "One point could not be tried on staging."), ["attempt.ended", "a1", { reason: "Tried again" }], state("Queued", "Another ticket is being worked on"), state("Starting"),
     ["attempt.started", "a2"], begin("a2/r1", "implementation"), ["production_pr.opened", "a2/r1", { approval: "pending" }], ["attempt.ended", "a2", { reason: "Finished" }], ["attempt.started", "a3"], state("Needs attention", "The session did not answer"), ["attempt.started", "a4"], ["attempt.started", "a5"]];
   const l = make(all).map(e => ({ ...e, attempt: e.attempt || undefined, run: e.run || undefined, node: e.node || undefined, source: e.type === "workflow.state" || (e.data as any).reason === "Tried again" ? "factory" : e.source })) as StoredEvent[], w = told(l)!;
-  assert.deepEqual(w.attempts.map(a => runEnd(w, a)), ["stopped before it was finished", "production request opened", "stopped before it was finished", "ended without saying how", undefined]);
+  assert.deepEqual(w.attempts.map(a => runEnd(w, a)), ["stopped before it was finished", "production request opened", "stopped before it was finished", "no end reported", undefined]);
   assert.equal(whyRun(w, "a1"), undefined); assert.deepEqual(whyRun(w, "a2"), { lead: "Run 1 stopped before it was finished, so the ticket was tried again.", reason: "One point could not be tried on staging." });
-  assert.match(whyRun(w, "a3")!.lead, /Nobody recorded why/); assert.equal(whyRun(w, "a4")!.reason, "The session did not answer"); assert.match(whyRun(w, "a5")!.lead, /without saying how/);
+  assert.match(whyRun(w, "a3")!.lead, /Nobody recorded why/); assert.equal(whyRun(w, "a4")!.reason, "The session did not answer"); assert.match(whyRun(w, "a5")!.lead, /never reported its end/);
+});
+test("a run that only ended is not called stopped: finished, handed over, or work brought over from elsewhere", () => {
+  const end = (reason: string, ...states: string[]) => { const w = told(make([["attempt.started", "a1"], begin("a1/r1", "implementation"), ["attempt.ended", "a1", { reason }], ...states.map((state): Say => ["workflow.state", "//", { state }])]).map(e => ({ ...e, attempt: e.attempt || undefined, run: e.run || undefined, node: e.node || undefined })) as StoredEvent[])!; return runEnd(w, w.attempts[0]!); };
+  assert.equal(end("Brought over", "Released"), "ended"); assert.equal(end("Finished"), "ended"); assert.equal(end("Brought over", "Needs attention", "Production PR"), "production request opened"); assert.equal(end("Brought over", "On hold"), "stopped before it was finished");
 });
 test("whoever judges once more says why: a repair, or the change put together with staging", () => {
   const at = (n: string, revision: string): Say[] => [["node.started", n, { role: "Security" }], ["node.finished", n, { verdict: "accepted", revision, output: "- Good." }]];

@@ -38,7 +38,7 @@ export interface Run {
 }
 export interface Attempt {
   id: string; ordinal: number; owner?: string; session?: string; sessionUrl?: string; vm?: string; profile?: string;
-  started?: string; ended?: string; endReason?: string; /** why it stopped before it was finished, in the words that were reported */ stopped?: string; /** it opened its request into production */ requested?: boolean; lost: number; missing: number[]; vmMismatch: boolean;
+  started?: string; ended?: string; endReason?: string; /** why it stopped before it was finished, in the words that were reported */ stopped?: string; /** it opened its request into production */ requested?: boolean; /** what the session itself said at its end */ said?: string; lost: number; missing: number[]; vmMismatch: boolean;
 }
 export interface Workflow {
   id: string; ticket: string; title: string; project?: string; cycle: number; previous?: string; ticketUrl?: string; kind?: Kind;
@@ -211,11 +211,12 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
   const attemptList = [...attempts.values()].sort((x, y) => x.ordinal - y.ordinal);
   for (const [i, a] of attemptList.entries()) {
     const of = (x: Attempt) => events.find(e => e.attempt === x.id)!.cursor, from = of(a), to = attemptList[i + 1] ? of(attemptList[i + 1]!) : Infinity, mine = events.filter(e => e.attempt === a.id);
-    if (mine.some(e => e.type === "production_pr.opened")) { a.requested = true; continue; }
+    // Where the ticket stood last in this run, before the next one was queued and prepared. Only that says whether a run was finished: an end alone does not.
+    const stood = events.findLast(e => e.type === "workflow.state" && e.cursor > from && e.cursor < to && !["Queued", "Starting"].includes(e.data.state)), reason = stood?.data.reason as string | undefined, prefix = "The session stopped: ";
+    a.said = mine.findLast(e => e.type === "attempt.ended" && e.source === "claude" && e.data.reason && e.data.reason !== "Finished")?.data.reason;
+    if (mine.some(e => e.type === "production_pr.opened") || stood?.data.state === "Production PR") a.requested = true;
     // The session's own words are the fullest; what the server or a person said about it stands in the ticket's state.
-    const said = events.filter(e => e.type === "workflow.state" && e.cursor > from && e.cursor < to && e.data.reason), state = (said.findLast(e => e.data.state === "Needs attention") ?? said.findLast(e => e.data.state === "On hold"))?.data.reason as string | undefined;
-    const own = mine.findLast(e => e.type === "attempt.ended" && e.source === "claude" && e.data.reason && e.data.reason !== "Finished")?.data.reason as string | undefined, prefix = "The session stopped: ";
-    a.stopped = state && !state.startsWith(prefix) ? state : own ?? state?.slice(prefix.length);
+    else if (stood && ["Needs attention", "On hold"].includes(stood.data.state)) a.stopped = (reason && !reason.startsWith(prefix) ? reason : a.said ?? reason?.slice(prefix.length)) ?? "No reason was recorded.";
   }
   const current = attemptList.at(-1);
   const queued = last("workflow.queued"), owner = last("owner.assigned"), stated = last("workflow.state"), prod = last("production_pr.opened");

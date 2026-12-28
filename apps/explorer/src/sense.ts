@@ -109,12 +109,12 @@ export function standOf(w: Workflow, f: Finding): string {
   return next?.again?.status === "running" ? "Repaired, being checked again" : next?.over ? "Repaired, not checked again in this run" : "Repaired, waits to be checked again";
 }
 /** How a run ended, in a few words. Nothing while it is at work. */
-export const runEnd = (w: Workflow, a: Attempt) => (!a.ended && a === w.attempts.at(-1) ? undefined : a.requested ? "production request opened" : a.stopped ? "stopped before it was finished" : "ended without saying how");
+export const runEnd = (w: Workflow, a: Attempt) => (!a.ended && a === w.attempts.at(-1) ? undefined : a.requested ? "production request opened" : a.stopped ? "stopped before it was finished" : a.ended ? "ended" : "no end reported");
 /** Why a further run began although there was one before: what kept that one from being finished. */
 export function whyRun(w: Workflow, id: string): { lead: string; reason?: string } | undefined {
   const i = w.attempts.findIndex(a => a.id === id), p = w.attempts[i - 1]; if (!p) return;
   const run = `Run ${p.ordinal}`;
-  return p.requested ? { lead: `${run} had opened its production request. Nobody recorded why the ticket was started again.` } : p.stopped ? { lead: `${run} stopped before it was finished, so the ticket was tried again.`, reason: p.stopped } : { lead: `${run} ended without saying how, so the ticket was tried again.` };
+  return p.requested ? { lead: `${run} had opened its production request. Nobody recorded why the ticket was started again.` } : p.stopped ? { lead: `${run} stopped before it was finished, so the ticket was tried again.`, reason: p.stopped } : { lead: `${run} ${p.ended ? "had ended" : "never reported its end"}. Nobody recorded why the ticket was started again.`, reason: p.said };
 }
 /** Why somebody judges here although the change had been judged before: new code needs a new verdict. */
 export function whyCheck(w: Workflow, n: FactoryNode): { note: string; text: string } | undefined {
