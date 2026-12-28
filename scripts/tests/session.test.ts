@@ -39,6 +39,7 @@ test("the packed tool is the tested code", async () => assert.equal(readFileSync
 test("a session reports a rejection and its repair, and the explorer can draw it", async () => {
   assert.equal((await run(["begin"], JSON.stringify(PAYLOAD))).code, 0);
   await say("run.started", { run: "r1", data: { purpose: "implementation" } }); await say("node.started", { run: "r1", node: "build-1", data: { role: "Builder" } });
+  await say("node.finished", { run: "r1", node: "build-1", data: { verdict: "passed", output: "- The filter works." } });
   await say("node.started", { run: "r1", node: "review-1", data: { role: "Reviewer", depends_on: ["build-1"] } });
   await say("finding.raised", { run: "r1", node: "review-1", data: { finding_id: "f-1", summary: "password=hunter2 is in the log" } });
   await say("correction.requested", { run: "r1", node: "review-1", to: "build-1", data: { finding_id: "f-1", next_run: "r2" } });
@@ -88,6 +89,13 @@ test("a reviewer that runs the app accepts only the code it was given", async ()
   const staged = () => say("staging.verified", { run: "r2", data: { revision: head() } }); assert.equal((await staged()).code, 3);
   await seen("met"); assert.equal((await finish("accepted")).code, 0); await say("check.seen", { run: "r2", node: "staging-1", data: { criterion: "Refused", tried: "GET /a", saw: "401", result: "met" } }); assert.equal((await staged()).code, 0); assert.equal(kept(), "accepted");
   await start(); assert.equal((await finish("blocked")).code, 0); assert.equal(kept(), "blocked");
+});
+test("no review begins in a round whose building nobody reported, except on staging and in a session that began before", async () => {
+  await run(["begin"], JSON.stringify(PAYLOAD)); const start = (r: string, node = "review-1") => say("node.started", { run: r, node, data: { role: "Reviewer/Tester" } }), round = (r: string, purpose: string) => say("run.started", { run: r, data: { purpose } });
+  assert.equal((await start("r9")).code, 0); // this round began before the tool knew about rounds
+  await round("r1", "implementation"); const no = await start("r1"); assert.equal(no.code, 3); assert.match(no.err, /Nobody has reported the building of r1/); assert.match(no.err, /"node":"build-1","data":\{"role":"Builder"/);
+  await say("node.started", { run: "r1", node: "build-1", data: { role: "Builder" } }); assert.equal((await start("r1")).code, 3); await say("node.finished", { run: "r1", node: "build-1", data: { verdict: "passed", output: "- Works." } }); assert.equal((await start("r1")).code, 0); assert.equal((await start("r1", "review-2")).code, 0);
+  await round("r2", "correction"); assert.equal((await start("r2", "review-3")).code, 3); await round("r3", "staging"); assert.equal((await start("r3", "review-4")).code, 0);
 });
 test("a planner is no reviewer: its plan neither counts as a verdict nor holds up the request", async () => {
   await run(["begin"], JSON.stringify(PAYLOAD)); await say("node.started", { run: "r1", node: "plan-1", data: { role: "Planner" } }); assert.equal((await say("node.finished", { run: "r1", node: "plan-1", data: { verdict: "passed" } })).code, 0);

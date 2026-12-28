@@ -44,9 +44,12 @@ const PLACE: Record<State | "In triage", Omit<Standing, "stage"> & { stage?: Sta
   Cancelled: { who: "done", stage: "off", now: "Cancelled" },
   Released: { who: "done", step: 6, now: "Live" },
 };
+/** A machine's own note, such as "reviewer-tester finished", tells a reader nothing. */
+const said = (a?: string | null) => (a && !/^[a-z0-9-]+ (started|finished)$/.test(a) ? a : undefined);
 export function standing(r: Known): Standing {
+  const activity = said(r.activity);
   const p = PLACE[r.state as State] ?? { who: "waiting" as const, step: 0, now: r.state }, s: Standing = { ...p, stage: p.stage ?? `s${p.step ?? 0}` as Stage };
-  if (s.who === "agents" && r.active && (r.activity || r.role)) return { ...s, now: r.role && r.activity && r.activity !== r.role ? `${r.role}: ${r.activity}` : `${r.role ?? r.activity} is at work` };
+  if (s.who === "agents" && r.active && (activity || r.role)) return { ...s, now: r.role && activity && activity !== r.role ? `${r.role}: ${activity}` : `${r.role ?? activity} is at work` };
   if (s.problem && !r.attempt) return { ...s, now: "Somebody has to decide" };
   return s.step === undefined && r.attempt > 0 ? { ...s, step: 1 } : s;
 }

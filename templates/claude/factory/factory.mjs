@@ -344,6 +344,7 @@ function begin(text3) {
   return s;
 }
 var unproven = (r) => r.includes("unmet") ? "a point is recorded as unmet" : r.includes("met") ? "" : "nothing is recorded that was tried and seen";
+var buildFirst = (run) => `Nobody has reported the building of ${run}, so a person could not see who built what is reviewed here. Report it first, then start the review again: node.started {"run":"${run}","node":"build-${run.slice(1)}","data":{"role":"Builder","input":"what was to be built or repaired"}} and node.finished {"run":"${run}","node":"build-${run.slice(1)}","data":{"verdict":"passed","revision":"...","output":"- what works now, in one or two plain sentences"}}. If you took over earlier work unchanged, say that in the output`;
 function report(type, more = {}) {
   const judging = type === "node.started" && judges(`${more.data?.role}`) || type === "node.finished" && more.data?.verdict === "accepted", is = judging ? code(state()?.repo) : null;
   const r = locked("lock", LOCK_WAIT, () => {
@@ -356,7 +357,8 @@ function report(type, more = {}) {
         s.corrections.push(next);
       }
     }
-    const place = `${more.run}/${more.node}`;
+    const place = `${more.run}/${more.node}`, round = s.rounds?.[`${more.run}`];
+    if (type === "node.started" && judges(`${more.data?.role}`) && round && round.purpose !== "staging" && !round.built) return { ok: false, stop: true, note: buildFirst(`${more.run}`) };
     if (type === "node.finished" && more.data?.verdict === "accepted" && s.roles[place]) {
       const no = !is ? "git did not answer" : !is.clean ? "there are changes that are not committed" : is.head !== s.heads?.[place] ? "there are other commits than when the review began" : more.data.revision !== is.head ? "the verdict names another revision" : "";
       const bare = unproven(Object.values(s.seen?.[place] ?? {}));
@@ -387,7 +389,12 @@ function report(type, more = {}) {
       return { ok: false, note: `Not reported: ${why}` };
     }
     s.seq++;
-    if (type === "run.started") s.now = more.run;
+    if (type === "run.started") {
+      s.now = more.run;
+      (s.rounds ??= {})[more.run] = { purpose: `${more.data?.purpose}` };
+    }
+    if (round && type === "node.started" && /build/i.test(`${more.data?.role}`)) round.builder = more.node;
+    if (round && type === "node.finished" && round.builder === more.node) round.built = true;
     if (type === "node.started" && judges(`${more.data?.role}`)) {
       s.roles[place] = `${more.data?.role}`;
       s.reviews[`${more.data?.role}`] = { revision: "", verdict: "not finished" };

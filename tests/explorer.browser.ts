@@ -16,15 +16,16 @@ test("a colleague finds the finding of the first correction and follows its repa
   for (const id of ["a1/r1", "a1/r2", "a1/r3"]) await expect(page.locator(`.react-flow__node[data-id^="${id}/"]`).first()).toBeAttached();
   await badge(page, "a1/r2/review-2>a1/r2/builder-2").click();
   await expect(inspector(page)).toContainText("The two empty orders need a test of their own.");
-  await expect(inspector(page)).toContainText("State: confirmed");
+  // Why it went back, what was asked for, what was done about it and who looked at it again, in this order; what only a specialist needs is folded away.
+  await expect(inspector(page).getByRole("heading", { level: 3 })).toHaveText(["Why it was returned", "What was asked for", "What the builder did about it", "Was it checked again, and by whom?"]); await expect(inspector(page)).toContainText(/Yes\. Reviewer.*accepted it/); await expect(inspector(page).getByText("finding-17")).toBeHidden(); await inspector(page).getByText("Technical details").click(); await expect(inspector(page).getByText("finding-17")).toBeVisible();
   await page.screenshot({ path: "test-results/run-2.png" });
-  await inspector(page).getByRole("button", { name: "Builder (correction 2)" }).click();
+  await inspector(page).getByRole("button", { name: "Builder (correction 2)" }).first().click();
   await expect(page).toHaveURL(/run=r3/);
   await expect(node(page, "a1/r3/builder-3").locator(".step")).toHaveClass(/picked/);
   await expect(inspector(page)).toContainText("Added test and updated evidence");
   const link = page.url();
   await page.goBack(); await expect(inspector(page)).toContainText("Changes requested");
-  await page.goto(link); await expect(inspector(page).getByRole("heading", { name: "Builder" })).toBeVisible();
+  await page.goto(link); await expect(inspector(page).getByRole("heading", { name: "Builder", exact: true })).toBeVisible();
 });
 test("workflows are the first page: one line per ticket, groups, filters, stale mark, harmless titles", async ({ page }) => {
   await page.goto("/");
@@ -46,7 +47,7 @@ test("the first page shows the runs of a ticket with their diagrams, below one a
   const pane = chosen(page); await page.screenshot({ path: "test-results/beside.png" });
   // Details open below their own diagram.
   const details = run.getByRole("complementary", { name: "Details" }); await run.locator('.badge[data-edge="a1/r2/review-2>a1/r2/builder-2"]').click(); await expect(details).toContainText("The two empty orders need a test of their own.");
-  await details.getByRole("button", { name: "Builder (correction 2)" }).click(); await expect(details.getByRole("heading", { name: "Builder" })).toBeVisible(); await expect(run.locator(".step.picked")).toContainText("Correction 2");
+  await details.getByRole("button", { name: "Builder (correction 2)" }).first().click(); await expect(details.getByRole("heading", { name: "Builder", exact: true })).toBeVisible(); await expect(run.locator(".step.picked")).toContainText("Correction 2");
   // The wheel goes on over a diagram.
   const box = (await run.locator(".still").boundingBox())!; await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); const from = await pane.evaluate(e => e.scrollTop = 0);
   for (let i = 0; i < 6; i++) { await page.mouse.wheel(0, 160); await page.waitForTimeout(30); } expect(await pane.evaluate(e => e.scrollTop)).toBeGreaterThan(from);
@@ -62,6 +63,19 @@ test("the chosen ticket and its place stay while news arrive; older role names r
   for (const [n, node, role] of [[4, "c", "Code reviewer"], [5, "d", "Database"], [6, "i", "Infrastructure"], [7, "q", "Cost Reviewer"]] as const) await add(ev(n, "node.started", { role }, { node }));
   const run = pane.getByRole("region", { name: "Run 2" }), named = (x: RegExp) => run.locator(".step").filter({ hasText: x }); for (const x of [/^Reviewer\/Tester.*Code$/, /^DBA/, /^Infra\/AWS/, /^Cost Reviewer/]) await expect(named(x)).toHaveCount(1); await expect(run).not.toContainText("Code reviewer");
   await pane.getByRole("button", { name: /^(Next|Previous) ticket$/, disabled: false }).first().click(); await expect(page.locator(".row.on")).not.toContainText("T-7"); expect(await chosen(page).evaluate(e => e.scrollTop)).toBe(0);
+});
+test("a session that announced only its reviewers still shows who built, and every return with its reason", async ({ page }) => {
+  await page.setViewportSize({ width: 1912, height: 1000 }); await page.goto("/"); await expect(page.locator(".row").first()).toBeVisible();
+  await page.evaluate(() => { let n = 0; const say = (type: string, more: object, data: object) => { n++; (window as any).factory.add({ v: 1, id: `s${n}`, workflow: "wf-SOLO-1", source: "claude", seq: n, at: "2026-12-25T12:00:00Z", type, data, ...more }); }, at = (run: string, node?: string, to?: string) => ({ attempt: "a1", run, ...(node && { node }), ...(to && { to }) });
+    say("workflow.queued", { source: "factory" }, { ticket: "SOLO-1", title: "Orders get lost", project: "shop" }); say("attempt.started", { attempt: "a1" }, { ticket: "SOLO-1" }); say("run.started", at("r1"), { purpose: "implementation" }); say("node.started", at("r1", "review-1"), { role: "Reviewer/Tester" });
+    say("finding.raised", at("r1", "review-1"), { finding_id: "f-1", summary: "Half of the orders are lost when many arrive at once.", severity: "high" }); say("finding.raised", at("r1", "review-1"), { finding_id: "f-2", summary: "Old orders load slowly." }); say("node.finished", at("r1", "review-1"), { verdict: "returned", output: "- The rest works." });
+    say("run.started", at("r2"), { purpose: "correction" }); say("correction.requested", at("r1", "review-1", "build-1"), { finding_id: "f-1", next_run: "r2" }); say("node.started", at("r2", "review-2"), { role: "Reviewer/Tester" }); say("finding.resolved", at("r2", "build-1"), { finding_id: "f-1", summary: "Every order is stored." });
+    say("check.seen", at("r2", "review-2"), { criterion: "No order is lost", tried: "100 at once", saw: "100 stored", result: "met" }); say("node.finished", at("r2", "review-2"), { verdict: "accepted", output: "- No order is lost." }); });
+  await page.getByRole("button", { name: /SOLO-1/ }).click(); const run = chosen(page).getByRole("region", { name: "Run 1" }), steps = run.locator(".step");
+  await expect(steps).toHaveText([/^Builder.*Built.*The session gave no details/, /^Reviewer\/Tester.*Changes requested.*\+1 more.*Half of the orders are lost/, /^Builder.*Repaired.*Correction 1.*Every order is stored/, /^Reviewer\/Tester.*Accepted.*1 of 1 criteria met/]);
+  for (const e of await steps.all()) expect(await e.evaluate(e => e.scrollHeight <= e.clientHeight + 1)).toBe(true); // everything has its place in the box
+  await run.locator(".badge").click(); const details = run.getByRole("complementary", { name: "Details" }); await expect(details).toContainText("Old orders load slowly."); await expect(details).toContainText("Every order is stored."); await expect(details).toContainText(/Yes\. Reviewer\/Tester \(correction 1\) accepted it/); await page.screenshot({ path: "test-results/solo.png" });
+  await steps.first().click(); await expect(details).toContainText("No builder was announced for this step."); await steps.last().click(); await expect(details).toContainText("100 stored");
 });
 test("without room beside the list the runs open below the ticket, and close again", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 780 }); await page.goto("/"); await expect(page.locator(".row").first()).toBeVisible(); await expect(page.locator(".peek")).toHaveCount(0);
@@ -88,10 +102,10 @@ test("parallel reviewers, relayed message, tools, first failure, comparison", as
   await expect(node(page, "a1/r1/tool-1")).toHaveCount(0);
   await badge(page, "a1/r1/live-1>a1/r1/review-1").click();
   await expect(inspector(page)).toContainText("passed on by lead"); await expect(inspector(page)).toContainText("Receipt confirmed");
-  await badge(page, "a1/r1/review-1>a1/r1/build-1").click(); await expect(inspector(page).locator(".message")).toHaveCount(2);
-  // The whole diagram fits, the zoom buttons show their icons, and a run whose session is over does not say it runs.
+  await badge(page, "a1/r1/review-1>a1/r1/build-1").click(); await expect(inspector(page)).toContainText("Return 403 for another shop."); await expect(inspector(page)).toContainText("Also cover it with a check."); await expect(node(page, "a1/r1/review-1")).toContainText("A stranger can open the page of another shop."); await expect(badge(page, "a1/r1/review-1>a1/r1/build-1")).toHaveText("returned");
+  // The round that was opened fits, the zoom buttons show their icons, and a run whose session is over does not say it runs.
   const pane = (await page.locator(".flow").boundingBox())!;
-  for (const n of await page.locator(".react-flow__node").all()) { const b = (await n.boundingBox())!; expect(b.x).toBeGreaterThan(pane.x + 10); expect(b.x + b.width).toBeLessThan(pane.x + pane.width - 10); }
+  for (const n of await page.locator('.react-flow__node[data-id^="a1/r1/"]').all()) { const b = (await n.boundingBox())!; expect(b.x).toBeGreaterThan(pane.x + 10); expect(b.x + b.width).toBeLessThan(pane.x + pane.width - 10); }
   expect((await page.locator(".react-flow__controls-button svg").first().boundingBox())!.width).toBeGreaterThan(8);
   await expect(page.getByRole("navigation", { name: "Runs" }).getByRole("button", { name: /Run 1/ })).toContainText("No end reported · 1 correction");
   await page.screenshot({ path: "test-results/parallel.png" });

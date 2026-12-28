@@ -32,7 +32,7 @@ export function tell(w: Workflow, e: StoredEvent): Moment | null {
     case "message.sent": return say("message", "message", `${who} wrote to ${to}`, d.body);
     case "finding.raised": return say("incident", "problem", `${who} found something`, d.summary, "bad");
     case "finding.resolved": return say("check", "decision", `${who} repaired a finding`, d.summary, "good");
-    case "correction.requested": return say("back", "decision", `${who} sent the work back to ${to}`, w.findings.find(f => f.id === d.finding_id)?.summary, "bad");
+    case "correction.requested": return say("back", "decision", `${who} sent the work back to ${to}`, w.findings.find(f => f.key === `${e.attempt}/${d.finding_id}`)?.summary, "bad");
     case "check.seen": return say(d.result === "unmet" ? "incident" : "check", d.result === "unmet" ? "problem" : "step", `${who} tried: ${d.criterion}`, `${d.tried}\n${d.saw}`, d.result === "met" ? "good" : d.result === "unmet" ? "bad" : undefined);
     case "evidence.linked": return say("ticket", "step", `${who} added evidence`, d.name);
     case "deployment.ready": return say("staging", "step", "Staging runs this version", d.revision, "good");

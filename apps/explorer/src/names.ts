@@ -1,5 +1,6 @@
 // What roles and steps were called before, so that older tickets read like new ones. The stored history stays as it was reported.
 import type { StoredEvent } from "../../../contracts/events.ts";
+import { complete } from "./sense.ts";
 import { project, type FactoryNode, type Run, type Workflow } from "../../../contracts/project.ts";
 
 /** Several of the old roles are one role today; the duty says which part of it this agent did. */
@@ -24,5 +25,5 @@ export function told(events: readonly StoredEvent[], own?: ReadonlySet<string>):
   for (const n of w.nodes) n.role = today(n.role, own);
   for (const r of w.runs) r.outcome = r.outcome?.replace(/(?<=: returned by ).+$/, l => [...new Set(l.split(", ").map(x => today(x, own)))].join(", "));
   if (w.lastActivity) w.lastActivity = today(w.lastActivity, own);
-  return w;
+  return complete(w);
 }

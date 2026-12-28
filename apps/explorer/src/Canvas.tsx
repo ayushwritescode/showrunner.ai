@@ -27,9 +27,9 @@ export function route(l: Line, sourceX: number, sourceY: number, targetX: number
 }
 
 const Step = memo(({ data: { box, picked } }: NodeProps<StepNode>) =>
-  <div className={`step ${box.status}${picked ? " picked" : ""}`} style={{ width: box.w, height: box.h }}>
+  <div className={`step ${box.status}${box.node.assumed ? " assumed" : ""}${picked ? " picked" : ""}`} style={{ width: box.w, height: box.h }}>
     <Handle type="target" position={Position.Left} isConnectable={false} />
-    <b>{box.title}</b><span><i aria-hidden>{ICON[box.status]}</i> {box.sub}</span>{box.note && <small>{box.note}</small>}
+    <b>{box.title}</b><span><i aria-hidden>{ICON[box.status]}</i> {box.sub}</span>{box.note && <small>{box.note}</small>}{box.gist && <em title={box.gist}>{box.gist}</em>}
     <Handle type="source" position={Position.Right} isConnectable={false} />
   </div>);
 
@@ -39,9 +39,9 @@ const Arrow = memo((p: EdgeProps<StepEdge>) => {
   const dashed = line.kind === "dependency" || line.kind === "contains";
   return <>
     <BaseEdge id={p.id} path={path} markerEnd={p.markerEnd} interactionWidth={22} style={{ stroke: lineColor(line.kind), strokeWidth: picked ? 3 : 1.7, strokeDasharray: dashed ? "5 5" : undefined }} />
-    {(line.number > 0 || line.label) && <EdgeLabelRenderer>
+    {line.label && <EdgeLabelRenderer>
       <button type="button" tabIndex={-1} aria-hidden data-edge={line.id} className={`badge ${line.kind}${picked ? " picked" : ""} nodrag nopan`} onClick={pick}
-        style={{ transform: `translate(-50%,-50%) translate(${x}px,${y}px)` }}>{line.number > 0 && line.number}{line.label && <span>{line.label}</span>}</button>
+        style={{ transform: `translate(-50%,-50%) translate(${x}px,${y}px)` }}>{line.label}</button>
     </EdgeLabelRenderer>}
   </>;
 });
@@ -53,7 +53,7 @@ interface Props { boxes: Box[]; lines: Line[]; picked?: string; pickBox: (b: Box
 function Inner({ boxes, lines, picked, pickBox, pickLine, clear, follow, scene, near }: Props) {
   const flow = useReactFlow();
   const nodes = useMemo<StepNode[]>(() => boxes.map(b => ({
-    id: b.id, type: "step", position: { x: b.x, y: b.y }, width: b.w, height: b.h, data: { box: b, picked: picked === b.id }, ariaLabel: `${b.title}, ${b.sub || STATUS[b.status]}`,
+    id: b.id, type: "step", position: { x: b.x, y: b.y }, width: b.w, height: b.h, data: { box: b, picked: picked === b.id }, ariaLabel: [b.title, b.sub || STATUS[b.status], b.gist].filter(Boolean).join(", "),
   })), [boxes, picked]);
   const edges = useMemo<StepEdge[]>(() => {
     const name = new Map(boxes.map(b => [b.id, b.title]));

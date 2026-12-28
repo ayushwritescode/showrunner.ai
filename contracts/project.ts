@@ -19,12 +19,16 @@ export interface FactoryNode {
   branch?: string; revision?: string; diffUrl?: string; error?: string; assertion?: string;
   tests?: Tests; checks: { id: string; result: string }[]; evidence: Evidence[]; seen: Seen[]; findings: string[];
   started?: string; finished?: string; durationMs?: number; reportedBy: Source[]; placeholder: boolean; first: number;
+  /** Nobody announced this step, but it has to have taken place: somebody built what was reviewed. */ assumed?: boolean;
+  /** It repairs what was returned. */ mends?: boolean;
+  /** Another builder went on with it in the same round. */ partly?: boolean;
 }
 export interface FactoryEdge {
   key: string; kind: EdgeKind; from: string; to: string; messages: Message[]; findings: string[]; nextRun?: string; first: number;
+  /** Something to look at, from somebody who accepted the work. */ remark?: boolean;
 }
 export interface Finding {
-  id: string; summary: string; severity?: string; criterion?: string; place?: string;
+  /** The numbers start again in every attempt, so the attempt belongs to the key. */ key: string; id: string; summary: string; severity?: string; criterion?: string; place?: string;
   raisedBy: string; raisedRun: string; resolvedBy?: string; resolvedRun?: string; resolution?: string;
   state: "open" | "fixed, not confirmed" | "confirmed"; confirmedBy?: string;
 }
@@ -60,7 +64,7 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
   const runs = new Map<string, Run>();
   const nodes = new Map<string, FactoryNode>();
   const edges = new Map<string, FactoryEdge>();
-  const findings = new Map<string, Finding>();
+  const findings = new Map<string, Finding>(), known = (e: StoredEvent) => `${e.attempt}/${e.data.finding_id}`;
 
   const attemptOf = (id: string) => {
     let a = attempts.get(id);
@@ -137,19 +141,19 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
         const x = edge("message", n!, to, e.cursor);
         x.messages.push({ id: d.message_id, from: n!.key, to: to.key, body: d.body, at: e.at, finding: d.finding_id, replyTo: d.reply_to,
           relayedBy: d.relayed_by, acknowledged: received.has(`${e.attempt}:${d.message_id}`), cursor: e.cursor });
-        if (d.finding_id && !x.findings.includes(d.finding_id)) x.findings.push(d.finding_id);
+        if (d.finding_id && !x.findings.includes(known(e))) x.findings.push(known(e));
         break;
       }
       case "correction.requested": {
         const next = `${e.attempt}/${d.next_run}/${e.to}`, x = edge("rejection", n!, announced.has(next) ? nodes.get(next)! : find(e, e.to!), e.cursor);
         x.nextRun = d.next_run;
-        if (d.finding_id && !x.findings.includes(d.finding_id)) x.findings.push(d.finding_id);
+        if (d.finding_id && !x.findings.includes(known(e))) x.findings.push(known(e));
         runOf(e).returned = true;
         break;
       }
       case "finding.raised":
-        n!.findings.push(d.finding_id);
-        findings.set(d.finding_id, { id: d.finding_id, summary: d.summary, severity: d.severity, criterion: d.criterion, place: d.place,
+        n!.findings.push(known(e));
+        findings.set(known(e), { key: known(e), id: d.finding_id, summary: d.summary, severity: d.severity, criterion: d.criterion, place: d.place,
           raisedBy: n!.key, raisedRun: runKey(e), state: "open" }); break;
       case "check.seen": { // tried again: the last answer counts
         const s: Seen = { criterion: d.criterion, tried: d.tried, saw: d.saw, result: d.result, revision: d.revision }, i = n!.seen.findIndex(x => x.criterion === s.criterion);
@@ -170,9 +174,9 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
 
   // Findings may be repaired in a later run than the one that raised them.
   for (const e of events.filter(e => e.type === "finding.resolved")) {
-    const f = findings.get(e.data.finding_id);
+    const f = findings.get(known(e));
     const n = nodeOf(e);
-    if (!n.findings.includes(e.data.finding_id)) n.findings.push(e.data.finding_id);
+    if (!n.findings.includes(known(e))) n.findings.push(known(e));
     if (f) Object.assign(f, { resolvedBy: n.key, resolvedRun: runKey(e), resolution: e.data.summary, state: "fixed, not confirmed" });
   }
 

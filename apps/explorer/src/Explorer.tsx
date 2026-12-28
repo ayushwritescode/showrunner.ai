@@ -100,9 +100,9 @@ export function Explorer({ source, names, own, row, steer, place, go, back }: Pr
       {asList ? <div className="aslist">
         <label>Search<input type="search" value={search} onChange={e => setSearch(e.target.value)} /></label>
         <h3>Steps</h3><ul>{boxes.filter(b => matches(`${b.title} ${b.sub}`)).map(b => <li key={b.id}><button className={place.pick === `node:${b.id}` ? "on" : ""} onClick={() => pickBox(b)}>
-          <span style={{ color: COLOR[b.status] }}>{ICON[b.status]}</span> {b.title} <small>{[statusText(b.node), b.note].filter(Boolean).join(" · ")}</small></button></li>)}</ul>
+          <span style={{ color: COLOR[b.status] }}>{ICON[b.status]}</span> {b.title} <small>{[statusText(b.node), b.note, b.gist].filter(Boolean).join(" · ")}</small></button></li>)}</ul>
         <h3>Handoffs</h3><ul>{lines.filter(l => l.edge && matches(`${title(l.from)} ${title(l.to)} ${l.kind}`)).map(l => <li key={l.id}><button className={place.pick === `edge:${l.id}` ? "on" : ""} onClick={() => pickLine(l)}>
-          {l.number > 0 && `${l.number}. `}{title(l.from)} → {title(l.to)} <small>{l.kind === "rejection" ? "returned" : l.kind} · {part(w, l.from.split("/").slice(0, 2).join("/"))}</small></button></li>)}</ul>
+          {title(l.from)} → {title(l.to)} <small>{l.kind === "rejection" ? "returned" : l.kind} · {part(w, l.from.split("/").slice(0, 2).join("/"))}</small></button></li>)}</ul>
       </div>
         : !boxes.length ? <p className="empty flow">No agent had begun in this run.</p> : <Canvas boxes={boxes} lines={lines} picked={place.pick?.replace(/^(node|edge):/, "")} pickBox={pickBox} pickLine={pickLine} clear={clear} follow={chase && at === undefined} scene={`${place.level}/${inside}/${place.run ?? ""}`} near={b => runOf(b.node) === run} />}
       <div className="time" role="group" aria-label="Replay">

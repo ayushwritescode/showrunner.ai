@@ -5,6 +5,7 @@ import { Icon } from "./icons.tsx";
 import { place, runOf } from "./view.ts";
 import { called } from "./names.ts";
 import { onStaging } from "./standing.ts";
+import { own, points } from "./sense.ts";
 import { Long, Prose } from "./Parts.tsx";
 
 const SAID: Record<string, string> = { accepted: "accepted the work", returned: "asked for changes", passed: "said it works", failed: "saw it fail", blocked: "could not judge it" };
@@ -30,8 +31,6 @@ export function Proof({ n }: { n: FactoryNode }) {
   </div>;
 }
 
-/** An agent's own words as points: its list, or else its sentences. */
-export const points = (text = "") => { const list = text.split("\n").map(l => /^\s*[-*•]\s+(.+)$/.exec(l)?.[1]).filter((l): l is string => !!l); return list.length ? list : text.split(/\n+|(?<=[.!?])\s+(?=[A-Z])/).map(s => s.trim()).filter(Boolean); };
 const listed = (text = "") => /^\s*[-*•]\s/m.test(text);
 /** A decision in a few short points for a person. How it was checked stands behind them. */
 function Short({ n, found }: { n: FactoryNode; found: string[] }) {
@@ -60,7 +59,7 @@ export function Decisions({ w, open }: { w: Workflow; open: (n: FactoryNode) => 
   if (!all.length) return <p className="empty">Nobody has decided anything on this ticket yet.</p>;
   const bare = all.filter(n => !proofs(n)).length;
   return <section className="card decisions" aria-label="Decisions"><header><h2>Decisions and their evidence</h2>{bare > 0 && <small className="lack">{bare} without evidence</small>}</header>
-    {(every ? [...all] : all.slice(-6)).reverse().map(n => { const f = w.findings.filter(f => n.findings.includes(f.id) && f.raisedBy === n.key);
+    {(every ? [...all] : all.slice(-6)).reverse().map(n => { const f = own(w, n);
       return <article key={n.key} className="decision"><header><b>{called(n)}</b> {isStaging(n) ? "checked it on staging" : SAID[n.verdict!]}<small>{place(w, runOf(n))}{n.finished && ` · ${new Date(n.finished).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`} · {proofs(n) ? n.seen.length ? `${n.seen.length} ${n.seen.length === 1 ? "point" : "points"} tried` : "with evidence" : "no evidence"}</small></header>
         <Short n={n} found={f.map(f => f.summary)} />
         <details><summary>How it was checked</summary>{n.output && <p><Prose text={n.output} /></p>}{f.map(f => f.place && <p key={f.id}><b>Place:</b> {f.place}</p>)}<Proof n={n} />

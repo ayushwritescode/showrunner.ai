@@ -13,7 +13,7 @@ import { judges } from "../../contracts/roles.ts";
 export const MOST_ROUNDS = 6;
 export const home = () => process.env.FACTORY_HOME ?? join(homedir(), ".factory");
 const file = (n: string) => join(home(), n);
-export interface State { project?: string; run: string; workflow: string; attempt: string; ticket: string; scope: number; base: string; branch: string; /** the branch of an earlier attempt, whose work may be on staging already */ recoverFrom?: string; vm: string; seq: number; corrections: string[]; used: number; lost: number; beat: number; now: string; roles: Record<string, string>; reviews: Record<string, { revision: string; verdict: string }>; findings: Record<string, string>; /** what was tried, per step: the point and its result */ seen?: Record<string, Record<string, string>>; repo?: string; heads?: Record<string, string>; /** where this run reports, and the key that is good for this run only */ report?: { address: string; key: string } }
+export interface State { project?: string; run: string; workflow: string; attempt: string; ticket: string; scope: number; base: string; branch: string; /** the branch of an earlier attempt, whose work may be on staging already */ recoverFrom?: string; vm: string; seq: number; corrections: string[]; used: number; lost: number; beat: number; now: string; roles: Record<string, string>; reviews: Record<string, { revision: string; verdict: string }>; findings: Record<string, string>; /** what was tried, per step: the point and its result */ seen?: Record<string, Record<string, string>>; /** per round: what it is for, who builds in it, and whether that was reported as finished */ rounds?: Record<string, { purpose: string; builder?: string; built?: boolean }>; repo?: string; heads?: Record<string, string>; /** where this run reports, and the key that is good for this run only */ report?: { address: string; key: string } }
 const MOST_KEPT = 2000, LOCK_WAIT = Number(process.env.FACTORY_LOCK_WAIT ?? 10_000);
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -61,6 +61,7 @@ export function begin(text: string): State {
 
 /** Why these results prove nothing, or nothing at all. */
 const unproven = (r: string[]) => (r.includes("unmet") ? "a point is recorded as unmet" : r.includes("met") ? "" : "nothing is recorded that was tried and seen");
+const buildFirst = (run: string) => `Nobody has reported the building of ${run}, so a person could not see who built what is reviewed here. Report it first, then start the review again: node.started {"run":"${run}","node":"build-${run.slice(1)}","data":{"role":"Builder","input":"what was to be built or repaired"}} and node.finished {"run":"${run}","node":"build-${run.slice(1)}","data":{"verdict":"passed","revision":"...","output":"- what works now, in one or two plain sentences"}}. If you took over earlier work unchanged, say that in the output`;
 export interface Told { ok: boolean; note?: string; stop?: boolean }
 export function report(type: string, more: { run?: string; node?: string; to?: string; data?: Record<string, unknown> } = {}): Told {
   const judging = (type === "node.started" && judges(`${more.data?.role}`)) || (type === "node.finished" && more.data?.verdict === "accepted"), is = judging ? code(state()?.repo) : null;
@@ -74,7 +75,8 @@ export function report(type: string, more: { run?: string; node?: string; to?: s
         s.corrections.push(next);
       }
     }
-    const place = `${more.run}/${more.node}`;
+    const place = `${more.run}/${more.node}`, round = s.rounds?.[`${more.run}`];
+    if (type === "node.started" && judges(`${more.data?.role}`) && round && round.purpose !== "staging" && !round.built) return { ok: false, stop: true, note: buildFirst(`${more.run}`) };
     if (type === "node.finished" && more.data?.verdict === "accepted" && s.roles[place]) { // whoever judges may run things now, so it has to be the code that was handed over
       const no = !is ? "git did not answer" : !is.clean ? "there are changes that are not committed" : is.head !== s.heads?.[place] ? "there are other commits than when the review began" : more.data.revision !== is.head ? "the verdict names another revision" : "";
       const bare = unproven(Object.values(s.seen?.[place] ?? {}));
@@ -91,7 +93,9 @@ export function report(type: string, more: { run?: string; node?: string; to?: s
     if (why) { put("state.json", JSON.stringify(s)); return { ok: false, note: `Not reported: ${why}` }; }
     s.seq++;
     // Remembered for the request: the last verdict of each reviewer, and the round that is going on.
-    if (type === "run.started") s.now = more.run!;
+    if (type === "run.started") { s.now = more.run!; (s.rounds ??= {})[more.run!] = { purpose: `${more.data?.purpose}` }; }
+    if (round && type === "node.started" && /build/i.test(`${more.data?.role}`)) round.builder = more.node;
+    if (round && type === "node.finished" && round.builder === more.node) round.built = true;
     if (type === "node.started" && judges(`${more.data?.role}`)) { s.roles[place] = `${more.data?.role}`; s.reviews[`${more.data?.role}`] = { revision: "", verdict: "not finished" }; (s.heads ??= {})[place] = is?.head ?? ""; delete s.seen?.[place]; }
     if (type === "check.seen") ((s.seen ??= {})[place] ??= {})[`${(e.data as any).criterion}`] = `${more.data?.result}`;
     if (type === "finding.raised") s.findings[`${more.data?.finding_id}`] = `${(e.data as any).summary ?? ""}`.slice(0, 200);
