@@ -258,18 +258,16 @@ test("queues: incidents, bugs and the rest stand apart, with what waits in triag
   await queues.getByRole("button", { name: /^Infrastructure/ }).click(); await expect(page.getByText("Nothing is in this queue")).toBeVisible();
   await queues.getByRole("button", { name: /^Everything/ }).click(); await page.getByRole("button", { name: "Per queue" }).click(); await expect(page.locator(".lane h2").first()).toHaveText("Development"); await page.screenshot({ path: "test-results/queues.png" });
 });
-test("every stage has its own colour, the same in the list and on the board, readable in light and dark", async ({ page }) => {
-  for (const theme of ["light", "dark"]) {
-    await page.addInitScript(t => { localStorage.theme = t; }, theme); await page.goto("/?mode=import&view=board"); await expect(page.locator(".column").first()).toBeVisible();
-    const colours = await page.locator(".column").evaluateAll(l => l.map(b => getComputedStyle(b).borderTopColor)); expect(colours.length).toBeGreaterThanOrEqual(9); expect(new Set(colours).size).toBe(colours.length);
-    // The words in a stage's colour stand out enough from what is behind them.
-    const weak = await page.evaluate(() => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!, rgb = (s: string[]) => { c.clearRect(0, 0, 1, 1); for (const x of s) { c.fillStyle = x; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, light = (p: number[]) => { const [r, g, b] = p.map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
-      return [...document.querySelectorAll(".column h3 span,.pill,.way")].map(e => { const back: string[] = []; for (let x: Element | null = e; x; x = x.parentElement) back.unshift(getComputedStyle(x).backgroundColor); const b = light(rgb(back)), t = light(rgb([...back, getComputedStyle(e).color])); return { text: e.textContent, ratio: (Math.max(b, t) + 0.05) / (Math.min(b, t) + 0.05) }; }).filter(x => x.ratio < 4.5); });
-    expect(weak).toEqual([]);
-    await page.screenshot({ path: `test-results/board-${theme}.png` }); const s5 = await page.locator(".column.s5").evaluate(b => getComputedStyle(b).borderTopColor);
-    await page.goto("/?mode=import"); await page.getByLabel(/^Stage/).selectOption("s5"); await expect(page.locator(".row").first()).toContainText("Production request"); await expect(page.locator(".row").first().getByRole("img")).toHaveAccessibleName("Step 6 of 7"); expect(await page.locator(".row:not(.s5)").count()).toBe(0);
-    expect(await page.locator(".row").first().evaluate(b => getComputedStyle(b).borderLeftColor)).toBe(s5); await page.getByLabel(/^Stage/).selectOption(""); await page.screenshot({ path: `test-results/list-${theme}.png` });
-  }
+for (const theme of ["light", "dark"]) test(`every stage has its own colour, the same in the list and on the board, readable in ${theme}`, async ({ page }) => {
+  await page.addInitScript(t => { localStorage.theme = t; }, theme); await page.goto("/?mode=import&view=board"); await expect(page.locator(".column").first()).toBeVisible();
+  const colours = await page.locator(".column").evaluateAll(l => l.map(b => getComputedStyle(b).borderTopColor)); expect(colours.length).toBeGreaterThanOrEqual(9); expect(new Set(colours).size).toBe(colours.length);
+  // The words in a stage's colour stand out enough from what is behind them.
+  const weak = await page.evaluate(() => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!, rgb = (s: string[]) => { c.clearRect(0, 0, 1, 1); for (const x of s) { c.fillStyle = x; c.fillRect(0, 0, 1, 1); } return [...c.getImageData(0, 0, 1, 1).data].slice(0, 3); }, light = (p: number[]) => { const [r, g, b] = p.map(v => (v / 255 <= 0.03928 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4)); return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!; };
+    return [...document.querySelectorAll(".column h3 span,.pill,.way")].map(e => { const back: string[] = []; for (let x: Element | null = e; x; x = x.parentElement) back.unshift(getComputedStyle(x).backgroundColor); const b = light(rgb(back)), t = light(rgb([...back, getComputedStyle(e).color])); return { text: e.textContent, ratio: (Math.max(b, t) + 0.05) / (Math.min(b, t) + 0.05) }; }).filter(x => x.ratio < 4.5); });
+  expect(weak).toEqual([]);
+  await page.screenshot({ path: `test-results/board-${theme}.png` }); const s5 = await page.locator(".column.s5").evaluate(b => getComputedStyle(b).borderTopColor);
+  await page.goto("/?mode=import"); await page.getByLabel(/^Stage/).selectOption("s5"); await expect(page.locator(".row").first()).toContainText("Production request"); await expect(page.locator(".row").first().getByRole("img")).toHaveAccessibleName("Step 6 of 7"); expect(await page.locator(".row:not(.s5)").count()).toBe(0);
+  expect(await page.locator(".row").first().evaluate(b => getComputedStyle(b).borderLeftColor)).toBe(s5); await page.getByLabel(/^Stage/).selectOption(""); await page.screenshot({ path: `test-results/list-${theme}.png` });
 });
 test("teams: everybody by name once, the whole team of a ticket, and from there to what each role is told", async ({ page }) => {
   await page.goto("/?view=teams"); await expect(page.getByRole("region", { name: "Engineer One" })).toHaveCount(1); await expect(page.getByRole("region", { name: "Engineer Nine" })).toContainText("No Claude seat set up");
