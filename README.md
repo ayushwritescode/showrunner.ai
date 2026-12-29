@@ -221,6 +221,7 @@ In the cloud version every ticket can teach the next one:
 Lessons never leave their project, are experience and never a rule, and can be switched off one by one ([Runbook](docs/Runbook.md)). The local plugin does not learn from earlier tickets.
 
 ## Security
+- **There is no shared server.** The local plugin connects to nothing. The cloud version talks only to the Supabase project that you set up yourself; no address is built in, and without one the page says "Not connected".
 - **Keys** go into the encrypted vault of your own database, on the page Integrations. No function that a person may call gives one back.
 - **Each session has a key of its own,** for one ticket and one attempt. A session that may use another key can also read it, so give it only keys of a test system.
 - **People release to production.** The guard in the session is a rail, not a lock: protect your branches on GitHub too.
