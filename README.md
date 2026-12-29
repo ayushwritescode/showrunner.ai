@@ -59,7 +59,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | Who sees it | Only you | The whole team, on the dashboard |
 | Ends with | A checked branch, and a pull request when you press the button | The change tested on staging and an open production request |
 | Learns from earlier tickets | No | Yes, inside each project |
-| Needs | Node 20. It installs the rest with you | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
+| Needs | Node 22.18 or newer. It installs the rest with you | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Ready in | One command | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
 Both use the same kind of reviewers and the same code rules, and a person releases in both. They share no data: a developer in a team with Cloud can still use Local for their own work.
@@ -87,7 +87,7 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 Your tickets on a dashboard on your own computer. You write what you want and press Start; an agent builds it, others check it, and you decide about the pull request.
 
 ### Start
-It needs [Node](https://nodejs.org) 20 or newer. In a terminal, best in the folder of your repository:
+It needs [Node](https://nodejs.org) 22.18 or newer. In a terminal, best in the folder of your repository:
 ```sh
 npx github:ayushwritescode/showrunner.ai
 ```

@@ -963,15 +963,19 @@ async function isOver(t, j) {
   if (!j.quiet || j.asking || Date.now() - j.quiet < QUIET * 1e3) return;
   j.asking = true;
   const since = j.quiet;
-  const ready = await later("node", [TOOL, "ready"], t.folder, 6e4);
+  const ready = await whetherReady(t);
   if (j.quiet === since && (ready.ok || Date.now() - since > 30 * QUIET * 1e3)) end(j.p);
   else setTimeout(() => {
     j.asking = false;
   }, QUIET * 1e3);
 }
+var whetherReady = async (t, more = {}) => {
+  const r = await later("node", [TOOL, "ready"], t.folder, 6e4, more);
+  return { ok: r.ok && r.out !== "", out: r.out };
+};
 var READY = "Checked and ready. Look at it, then open the pull request";
 async function close(t, j, box, attempt, code, last, bad) {
-  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await later("node", [TOOL, "ready"], t.folder, 6e4, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt });
+  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt });
   gather(t, j, box);
   t.said = redact(last).slice(0, 8e3) || void 0;
   delete t.pid;
@@ -1033,7 +1037,7 @@ async function recover() {
       keep(t);
     }
     if (["Cancelled", "Released"].includes(stateOf(t.workflow))) continue;
-    const r = existsSync3(t.folder) ? await later("node", [TOOL, "ready"], t.folder) : null;
+    const r = existsSync3(t.folder) ? await whetherReady(t) : null;
     if (r?.ok) {
       t.request = r.out;
       keep(t);

@@ -45,7 +45,7 @@ async function folder(t: Ticket, s: Shop) {
 /** What its conversation is called in Claude Code. After a hard stop it also shows which process was ours. */
 const called = (t: Ticket) => `Showrunner ${t.ticket} ${t.title}`.replace(/[^\p{L}\p{N} .-]/gu, "").slice(0, 60).trim();
 const ALLOWED = "Bash,PowerShell,Read,Write,Edit,Glob,Grep,Task,Agent,Skill,TodoWrite";
-/** How each agent is started. Claude Code is the first; another one needs only its own line here. */
+/** How each agent is started. Claude Code is the first; another one also needs its own way to read progress, start reviewers and refuse a push. */
 const claude = (t: Ticket, session?: string) => ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--allowedTools", ALLOWED, "--disallowedTools", "Bash(git push:*),PowerShell(git push:*),ScheduleWakeup,CronCreate", "--plugin-dir", PLUGIN, ...(session ? ["--resume", session] : []), "--name", called(t)];
 
 /** Takes the reports of the ticket tool that have come since the last look. */
@@ -84,12 +84,14 @@ async function begin(t: Ticket) {
 const QUIET = Number(process.env.SHOWRUNNER_QUIET_SECONDS) || 20;
 async function isOver(t: Ticket, j: Job) {
   if (!j.quiet || j.asking || Date.now() - j.quiet < QUIET * 1000) return; j.asking = true; const since = j.quiet;
-  const ready = await later("node", [TOOL, "ready"], t.folder, 60_000); if (j.quiet === since && (ready.ok || Date.now() - since > 30 * QUIET * 1000)) end(j.p); else setTimeout(() => { j.asking = false; }, QUIET * 1000);
+  const ready = await whetherReady(t); if (j.quiet === since && (ready.ok || Date.now() - since > 30 * QUIET * 1000)) end(j.p); else setTimeout(() => { j.asking = false; }, QUIET * 1000);
 }
+/** Ready is only what comes with the text for the pull request: a check that was ended from outside can say 0 and nothing else. */
+const whetherReady = async (t: Ticket, more: Record<string, string> = {}) => { const r = await later("node", [TOOL, "ready"], t.folder, 60_000, more); return { ok: r.ok && r.out !== "", out: r.out }; };
 const READY = "Checked and ready. Look at it, then open the pull request";
 /** The agent has ended. What counts is what the ticket tool says, not what the agent says about itself. */
 async function close(t: Ticket, j: Job, box: string, attempt: string, code: number | null, last: string, bad: string) {
-  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await later("node", [TOOL, "ready"], t.folder, 60_000, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
+  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
   if (tickets.get(t.workflow) === t && stateOf(t.workflow) !== "Cancelled") {
     add(t.workflow, { type: "attempt.ended", attempt, data: { reason: ready.ok ? "Finished" : one(stopped ? "Stopped by you" : last || bad || `The agent ended with code ${code}`) } });
     if (ready.ok) state(t, "Production PR", READY); else if (stopped) state(t, "On hold", "Stopped by you"); else state(t, "Needs attention", one(last || bad || `The agent ended with code ${code}. Its output is below`));
@@ -111,7 +113,7 @@ export const output = (t: Ticket) => { const f = place(t.workflow, `output-a${t.
 export async function recover() { const left = [...tickets.values()].filter(t => t.where === "here" && t.attempt && (t.pid || ["Starting", "Building", "Testing", "Reviewing"].includes(stateOf(t.workflow))));
   for (const t of left) { if (busy(t.workflow)) continue; // started anew meanwhile
   if (t.pid) { endLeft(t.pid, called(t)); delete t.pid; keep(t); } if (["Cancelled", "Released"].includes(stateOf(t.workflow))) continue;
-  const r = existsSync(t.folder) ? await later("node", [TOOL, "ready"], t.folder) : null; if (r?.ok) { t.request = r.out; keep(t); add(t.workflow, { type: "attempt.ended", attempt: `a${t.attempt}`, data: { reason: "Finished" } }); state(t, "Production PR", READY); continue; }
+  const r = existsSync(t.folder) ? await whetherReady(t) : null; if (r?.ok) { t.request = r.out; keep(t); add(t.workflow, { type: "attempt.ended", attempt: `a${t.attempt}`, data: { reason: "Finished" } }); state(t, "Production PR", READY); continue; }
   add(t.workflow, { type: "attempt.ended", attempt: `a${t.attempt}`, data: { reason: "Showrunner was closed" } }); state(t, "On hold", "Showrunner was closed while the agent worked. Resume goes on where it stopped"); } }
 /** The folder goes when the ticket is over, but never with work in it that is not committed. The branch stays. */
 export async function tidy(t: Ticket) { const s = shops.find(s => s.id === t.project); if (s && existsSync(t.folder) && t.folder.startsWith(join(HOME, "work"))) await later("git", ["worktree", "remove", t.folder], s.folder); }
