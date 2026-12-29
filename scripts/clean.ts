@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 const FORMS: [string, RegExp][] = [
   ["a key", /\b(sk-ant-[\w-]{16,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|pk_\d+_[A-Z0-9]{20,}|sb(p|_secret|_publishable)_[A-Za-z0-9]{16,}|AKIA[A-Z0-9]{16}|xox[abp]-[\w-]{20,}|eyJ[\w-]{20,}\.[\w-]{20,}\.[\w-]{10,})/],
+  ["a connection string", /\b(postgres(ql)?|mysql|mariadb|mssql|sqlserver|mongodb(\+srv)?|rediss?|amqps?):\/\/[^\s:@"'`]*:[^\s@"'`]+@(?!127\.0\.0\.1|localhost)[\w-]+\.[\w.-]+|\b(Server|Data Source)\s*=[^;"'\n]+;[^"'\n]*\b(Password|Pwd)\s*=\s*[^;"'\s]{4,}|\bAccountKey=[A-Za-z0-9+/=]{20,}/i],
   ["a private key", /-----BEGIN [A-Z ]*PRIVATE KEY-----\s*[A-Za-z0-9+/]{20}/],
   ["a number of a routine", /\btrig_01[A-Za-z0-9]{18,}/], ["a project at Supabase", /\b[a-z]{20}\.supabase\.co/], ["an AWS account", /\barn:aws:[a-z0-9-]+:[a-z0-9-]*:(?!123456789012|000000000000)\d{12}\b/],
   ["an e-mail address", /\b[\w.+-]+@(?!(\w+\.)*example\.\w+|\w+\.test\b|users\.noreply\.github\.com|anthropic\.com)[a-z0-9-]+\.(com|co|net|org|io|za|in|de|eu)\b/i], ["a private address", /\b(10|192\.168|172\.(1[6-9]|2\d|3[01]))\.\d{1,3}\.\d{1,3}(\.\d{1,3})?\b(?!-)/], ["the name of a server", /\b(EC2AMAZ|WIN|DESKTOP|LAPTOP)-[A-Z0-9]{7,11}\b|\bip(-\d{1,3}){4}\b|\bi-0[0-9a-f]{16}\b/], ["a folder of a person", /[A-Z]:[\\/]Users[\\/](?!you\b)\w+|\/home\/(?!user\b)\w+\/|\/Users\/\w+\//],

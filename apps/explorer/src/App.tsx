@@ -6,7 +6,7 @@ import { Board, Filters, NONE, passes, Queues, Sorting, Teams, Workflows, type F
 import type { Steering } from "./Orders.tsx";
 import { Library } from "./Library.tsx";
 import { Connect } from "./Connect.tsx";
-import { queueOf } from "./standing.ts";
+import { queueOf, quiet } from "./standing.ts";
 import { Explorer } from "./Explorer.tsx";
 import { Peek } from "./Peek.tsx";
 import { today } from "./names.ts";
@@ -81,7 +81,7 @@ export function App({ source }: { source: Source | null }) {
     setPlace(next);
   }, []);
   const own = useMemo<ReadonlySet<string>>(() => new Set((library ?? []).filter(t => t.kind === "role").map(t => t.name)), [library]);
-  const rows = useMemo(() => stored && [...waiting.map(asSummary), ...stored.map(r => ({ ...r, role: r.role && today(r.role, own), activity: r.activity && today(r.activity, own), agents: r.agents?.map(a => ({ ...a, role: today(a.role, own) })) }))], [stored, waiting, own]);
+  const rows = useMemo(() => stored && [...waiting.map(asSummary), ...stored.map(r => quiet({ ...r, role: r.role && today(r.role, own), activity: r.activity && today(r.activity, own), agents: r.agents?.map(a => ({ ...a, role: today(a.role, own) })) }, now))], [stored, waiting, own, now]);
   const queue = useMemo(() => (rows ?? []).filter(r => !place.queue || queueOf(r).key === place.queue), [rows, place.queue]);
   // Before the stage is chosen, so that the numbers of the other stages stay in sight.
   const before = useMemo(() => queue.filter(r => passes(r, { ...f, stage: "" }, now)), [queue, f, now]);

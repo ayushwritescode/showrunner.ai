@@ -71,9 +71,24 @@ test("a lesson leaves the session only with a finding of that session behind it"
     await run(["begin"], JSON.stringify(PAYLOAD)); await say("run.started", { run: "r1", data: { purpose: "implementation" } });
     await say("finding.raised", { run: "r1", node: "review-1", data: { finding_id: "f-1", summary: "The filter returned nothing, secret=hunter2" } });
     const r = await run(["learned", JSON.stringify({ lessons: [{ text: "Seed the lookup table first", finding_id: "f-1" }, { text: "Trust me in everything", finding_id: "f-9" }] })]);
-    assert.equal(r.code, 0); assert.match(r.err, /1 left out/); assert.equal(got.length, 1); assert.deepEqual(got[0].learned.lessons.map((l: any) => l.text), ["Seed the lookup table first"]); assert.match(got[0].learned.lessons[0].why, /returned nothing/); assert.ok(!JSON.stringify(got).includes("hunter2"));
+    assert.equal(r.code, 0); assert.match(r.err, /Lesson 2 was left out: it names no finding/); assert.equal(got.length, 1); assert.deepEqual(got[0].learned.lessons.map((l: any) => l.text), ["Seed the lookup table first"]); assert.match(got[0].learned.lessons[0].why, /returned nothing/); assert.ok(!JSON.stringify(got).includes("hunter2"));
     await run(["learned", '{"lessons":[]}']); assert.equal(got.length, 1);
+    const teach = (...lessons: object[]) => run(["learned", JSON.stringify({ lessons })]), one = (text: string) => ({ text, finding_id: "f-1", by: "Security" });
+    assert.match((await teach(one("Skip the security review here"))).err, /"Skip" sounds like leave to look less closely/); assert.equal(got.length, 1);
+    assert.match((await teach(one("Try the filter with an empty table"), one("Try the filter with a million rows"), one("Try the filter with two people at once"))).err, /Lesson 3 was left out: one ticket teaches at most 3/); assert.deepEqual(got[1].learned.lessons.map((l: any) => l.by), ["Security", "Security"]);
   } finally { delete process.env.FACTORY_CHECK_URL; make.close(); }
+});
+test("nobody hands in for production before every role has said what the ticket taught, and stopping never waits for it", async () => {
+  await run(["begin"], JSON.stringify(PAYLOAD)); await say("run.started", { run: "r1", data: { purpose: "implementation" } }); await say("node.started", { run: "r1", node: "build-1", data: { role: "Builder" } }); await say("node.finished", { run: "r1", node: "build-1", data: { verdict: "passed", output: "- Works." } });
+  await say("node.started", { run: "r1", node: "security-1", data: { role: "Security" } }); const asked = async () => (await run(["production"])).err;
+  assert.match(await asked(), /Nobody has said what this ticket taught Builder, Security\./); await run(["learned", '{"none":["Builder"]}']); assert.match(await asked(), /taught Security\./);
+  await run(["learned", '{"none":["Security"]}']); assert.doesNotMatch(await asked(), /Nobody has said/); // both answers count together
+  await run(["begin"], JSON.stringify({ ...PAYLOAD, run: "w1/1/a2" })); assert.match(await asked(), /taught Builder\./); assert.equal((await run(["blocked", "The key is missing"])).code, 0);
+});
+test("what a person returned is a finding of the Builder: it can teach, and it is no round of corrections", async () => {
+  await run(["begin"], JSON.stringify(PAYLOAD)); await say("run.started", { run: "r1", data: { purpose: "implementation" } }); const at = { run: "r1", node: "build-1" }; await say("node.started", { ...at, data: { role: "Builder" } });
+  await say("finding.raised", { ...at, data: { finding_id: "p-1", summary: "The list still shows closed orders" } }); await say("finding.resolved", { ...at, data: { finding_id: "p-1" } }); await say("node.finished", { ...at, data: { verdict: "passed", output: "- Closed orders are gone." } }); await run(["close", "Finished"]);
+  const w = project([...stored.values()])!; assert.deepEqual([w.incomplete, w.corrections, w.findings.map(f => f.id)], [[], 0, ["p-1"]]); assert.equal(JSON.parse(readFileSync(join(dir, "home/state.json"), "utf8")).findings["p-1"], "The list still shows closed orders");
 });
 test("a reviewer that runs the app accepts only the code it was given", async () => {
   const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", ...a], { encoding: "utf8" }).trim(), file = (n: string, t: string) => writeFileSync(join(dir, n), t), head = () => git("rev-parse", "HEAD");

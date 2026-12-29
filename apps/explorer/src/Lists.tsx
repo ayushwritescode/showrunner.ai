@@ -12,7 +12,7 @@ export const NONE: Filter = { text: "", project: "", owner: "", stage: "", since
 export const passes = (r: Summary, f: Filter, now: number) => {
   const words = f.text.trim().toLowerCase().split(/\s+/), all = `${r.ticket} ${r.title} ${r.project} ${r.owner ?? ""}`.toLowerCase();
   return words.every(t => all.includes(t)) && (!f.project || r.project === f.project) && (!f.owner || (r.owner ?? NOBODY) === f.owner) && (!f.stage || standing(r).stage === f.stage)
-    && (!f.since || Date.parse(r.last_received) >= Date.parse(f.since)) && (!f.problems || r.failures || r.incomplete || !!standing(r).problem || isStale(r, now));
+    && (!f.since || Date.parse(r.last_received) >= Date.parse(f.since)) && (!f.problems || r.failures || r.incomplete || r.quiet || !!standing(r).problem || isStale(r, now));
 };
 export function Filters({ rows, names, f, set, stages, children }: { rows: Summary[]; names: Record<string, string>; f: Filter; set: (f: Filter) => void; stages: boolean; children?: ReactNode }) {
   const values = (k: "project" | "owner") => [...new Set(rows.map(r => r[k] ?? NOBODY))].sort();
@@ -99,7 +99,7 @@ function Lane({ rows, names, now, open, steer }: Steered) {
     return <section key={c.key} className={`column ${c.key}${wide ? "" : " thin"}`} aria-label={`${c.name}, ${own.length}`}>
       <h3><button disabled={!own.length} aria-expanded={wide} onClick={() => flip(s => { const n = new Set(s); if (!n.delete(c.key)) n.add(c.key); return n; })}><span><Icon name={c.icon} />{c.name}</span><b>{own.length}</b></button></h3>
       {wide && <ul>{own.map(r => { const s = standing(r); return <li key={`${r.org}/${r.workflow}`}><button className={`tcard ${s.stage}`} onClick={() => open(r)}>
-        <b>{r.title || "No title"}</b><span className="line">{r.kind && <Queue r={r} />}<Project id={r.project} names={names} /></span><span className="line">{r.owner && <span className="who"><Avatar name={r.owner} />{r.owner}</span>}<span className="id">{r.ticket}</span></span>
+        <b>{r.title || r.ticket}</b><span className="line">{r.kind && <Queue r={r} />}<Project id={r.project} names={names} /></span><span className="line">{r.owner && <span className="who"><Avatar name={r.owner} />{r.owner}</span>}{r.title && <span className="id">{r.ticket}</span>}</span>
         <Agents r={r} now={now} /><Marks r={r} now={now} /></button><Options r={r} steer={steer(r.org)} now={now} /></li>; })}</ul>}
     </section>;
   })}</div>;
@@ -153,7 +153,7 @@ export function Teams({ rows, seats, members, roles, toRole, ...p }: ListProps &
       <header><Avatar name={name} /><div><h2>{name ?? NOBODY}</h2><small>{on.length ? `${on.length} team${on.length > 1 ? "s" : ""} at work` : "No team at work"} · {l.length} ticket{l.length === 1 ? "" : "s"}{seat && ` · works on ${seat.projects.map(x => p.names[x] ?? x).join(", ") || "no project yet"}`}</small></div>
         {a ? <span className={`note ${a.kind}`}>{a.text}</span> : key && <span className="note">No Claude seat set up</span>}{seat && <Room s={seat} />}</header>
       {on.length > 0 && <div className="crews">{on.map(r => { const s = standing(r); return <article key={`${r.org}/${r.workflow}`} className={isStale(r, p.now) ? "problem" : s.stage}>
-        <button className="ticket" onClick={() => p.open(r)}><b>{r.title || "No title"}</b><span className="id">{r.ticket}</span></button>
+        <button className="ticket" onClick={() => p.open(r)}><b>{r.title || r.ticket}</b>{r.title && <span className="id">{r.ticket}</span>}</button>
         <span className="line">{r.kind && <Queue r={r} />}<Project id={r.project} names={p.names} /><span>Run {r.attempt}</span>{r.environment && <span className="who"><Icon name="box" />{r.environment} environment</span>}</span>
         <Journey s={s} /><p>{s.now}</p><Crew r={r} now={p.now} roles={roles} /><Marks r={r} now={p.now} /></article>; })}</div>}
       {rest.length > 0 && <Some rows={rest} {...p} />}

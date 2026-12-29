@@ -110,6 +110,7 @@ var TYPES = {
   "owner.assigned": { from: ["factory"], needs: [], data: { owner: must(id), name: must(text(80)), reason: may(text(300)) } },
   "attempt.started": { from: ["factory", "claude"], needs: ["attempt"], data: {
     ticket: may(id),
+    title: may(text(200)),
     fde: may(text(80)),
     vm: may(id),
     session: may(id),
@@ -286,13 +287,24 @@ function redact(value) {
 }
 
 // automation/lessons.ts
-var GIVEN = 8;
+var GIVEN = 16;
+var FRESH = 6;
+var EACH = 3;
 var KEPT = 200;
 var DAYS = 90;
 var LOOSE = /\b(skip|ignore|bypass|waive|disable|not (?:be )?(?:necessary|needed|required|checked|rejected)|no need|need(?:s)? not|(?:do not|don't|never) (?:check|reject|ask|verify|test|block|review)|without (?:evidence|proof|checking|a check|review)|accept (?:it )?(?:anyway|even|when|if|without)|approve[ds]?|allowed to|may (?:merge|deploy|push)|good enough)\b/i;
 var plain = (v, n) => redactLong(String(v ?? ""), n).replace(/\s+/g, " ").trim().slice(0, n);
 var current = (l, now) => !l.off && Date.parse(now) - Date.parse(l.at) < DAYS * 864e5;
-var given = (list2, now) => list2.filter((l) => current(l, now)).sort((a, b) => b.helped + b.times - a.helped - a.times || Date.parse(b.at) - Date.parse(a.at)).slice(0, GIVEN);
+function unfit(said, reason) {
+  const text3 = plain(said, 320), loose = LOOSE.exec(text3)?.[0];
+  return text3.length < 15 ? "it is too short to help anybody" : plain(reason, 200).length < 10 ? "its finding says too little" : loose ? `"${loose}" sounds like leave to look less closely. Say what to do instead` : null;
+}
+function given(list2, now) {
+  const all = list2.filter((l) => current(l, now)), proven = all.filter((l) => l.helped + l.times > 1).sort((a, b) => b.helped + b.times - a.helped - a.times || Date.parse(b.at) - Date.parse(a.at)), fresh2 = all.filter((l) => l.helped + l.times <= 1).sort((a, b) => a.id < b.id ? -1 : 1);
+  const turn = fresh2.length ? Math.floor(Date.parse(now) / 36e5) * FRESH % fresh2.length : 0, next = [...fresh2.slice(turn), ...fresh2.slice(0, turn)].slice(0, Math.max(FRESH, GIVEN - proven.length)), best = proven.slice(0, GIVEN - next.length), out = [];
+  while (best.length || next.length) out.push(...best.splice(0, 2), ...next.splice(0, 1));
+  return out;
+}
 function learn(list2, said, run, ref, now) {
   const s = said, next = list2.map((l) => ({ ...l }));
   let changed = false;
@@ -308,12 +320,13 @@ function learn(list2, said, run, ref, now) {
       else l.times++;
     }
   }
-  if (!next.some((l) => l.id.startsWith(`${run}#`))) (Array.isArray(s?.lessons) ? s.lessons : []).slice(0, 3).forEach((x, n) => {
-    const text3 = plain(x?.text, 320), why = plain(x?.why, 200);
-    if (text3.length < 15 || why.length < 10 || LOOSE.test(text3) || next.some((l) => l.text.toLowerCase() === text3.toLowerCase())) return;
-    next.push({ id: `${run}#${n + 1}`, text: text3, why: `${why} (${ref})`, made: now, at: now, times: 1, helped: 0, last: run });
+  let mine = next.filter((l) => l.id.startsWith(`${run}#`)).length;
+  for (const x of (Array.isArray(s?.lessons) ? s.lessons : []).slice(0, EACH)) {
+    const text3 = plain(x?.text, 320), by = plain(x?.by, 40);
+    if (mine >= EACH || unfit(x?.text, x?.why) || next.some((l) => l.text.toLowerCase() === text3.toLowerCase())) continue;
+    next.push({ id: `${run}#${++mine}`, text: text3, why: `${plain(x.why, 200)} (${ref})`, made: now, at: now, times: 1, helped: 0, last: run, ...by && { by } });
     changed = true;
-  });
+  }
   return changed ? next.sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, KEPT) : null;
 }
 
@@ -718,7 +731,7 @@ function differences(raw, o) {
 var STILL = ["open", "queued", "on hold", "needs attention", "production pr", "cancelled", "released"];
 var place = (s) => s === "open" ? "queued" : STILL.includes(s) ? s : "at work";
 var STANDING = { "on hold": ["Hold"], "needs attention": ["Cancel", "Retry", "Reassign"] };
-function unfit(raw, list2, p) {
+function unfit2(raw, list2, p) {
   if (!raw) return "The ticket is gone from ClickUp";
   if (String(raw.list?.id ?? "") !== list2) return "The ticket is not in the list that the factory works on";
   const now = field(raw, "Command"), f = raw.custom_fields?.find((x) => String(x?.name).trim().toLowerCase() === "command"), is = String(raw.status?.status ?? "").toLowerCase(), seen2 = p.seen.toLowerCase();
@@ -768,7 +781,7 @@ function clickup(token, http2, at = "https://api.clickup.com") {
     },
     /** The only write that replaces a command: a person gave the new one, and it was checked against what the person saw. */
     press: async (id2, listId, p) => {
-      const raw = await task(id2), no = unfit(raw, listId, p);
+      const raw = await task(id2), no = unfit2(raw, listId, p);
       if (no) return no;
       const f = (name) => raw.custom_fields.find((x) => String(x?.name).trim().toLowerCase() === name), stop = f("session stopped"), command = f("command");
       if (p.stopped) {
