@@ -22,11 +22,14 @@ export const Queue = ({ r }: { r: Pick<Summary, "kind"> }) => { const q = queueO
 export const Avatar = ({ name }: { name?: string | null }) => <span className={`avatar${name ? "" : " none"}`} aria-hidden>{name ? name.split(/\s+/).map(p => p[0]).slice(0, 2).join("") : "–"}</span>;
 export const Pill = ({ s, children }: { s: Standing; children?: ReactNode }) => <span className={`pill ${s.stage}`}><Icon name={stageOf(s.stage).icon} />{children ?? stageOf(s.stage).name}</span>;
 
+/** Which step this is for a reader, or how many there are. */
+const nth = (step = STEPS.length - 1) => STEPS.slice(0, step + 1).filter(s => !s.skip).length;
 /** The way from ticket to production. `sure` are the steps that the history really shows. */
 export function Journey({ s, sure }: { s: Standing; sure?: ReadonlySet<number> }) {
-  if (!sure) return s.step === undefined ? null : <span className={`way ${s.stage}`}><span className="dots" aria-hidden>{STEPS.map((x, i) => <i key={x.name} className={i < s.step! ? "past" : i === s.step ? "at" : ""} />)}</span>
-    Step {s.step + 1} of {STEPS.length}: {STEPS[s.step]!.name}</span>;
+  if (!sure) return s.step === undefined ? null : <span className={`way ${s.stage}`}><span className="dots" aria-hidden>{STEPS.map((x, i) => !x.skip && <i key={x.name} className={i < s.step! ? "past" : i === s.step ? "at" : ""} />)}</span>
+    Step {nth(s.step)} of {nth()}: {STEPS[s.step]!.name}</span>;
   return <ol className="journey" aria-label="From ticket to production">{STEPS.map((x, i) => {
+    if (x.skip) return null;
     const at = i === s.step, past = s.step !== undefined && i < s.step, ok = sure.has(i) && (past || (at && s.who === "done"));
     return <li key={x.name} aria-current={at ? "step" : undefined} className={`${at ? "at" : ok ? "ok" : past ? "past" : ""} ${at && s.problem ? "problem" : `s${i}`}`}>
       <span className="knob"><Icon name={ok ? "check" : x.icon} /></span><b>{x.name}</b><small>{at ? (s.who === "done" ? "Done" : "Now") : ok ? "Done" : past ? "No record here" : ""}</small></li>;
@@ -51,7 +54,7 @@ export function Row({ r, names, now, open, day = "last_received", on }: { r: Sum
   const s = standing(r), stale = isStale(r, now), at = r[day];
   return <li className={`row ${s.stage}${on ? " on" : ""}`}>
     <button className="ticket" aria-current={on || undefined} title={r.title} onClick={() => open(r)}><b>{r.title || r.ticket}</b>{r.title && <span className="id">{r.ticket}</span>}</button>
-    <span className="at"><Pill s={s} />{s.step !== undefined && <span className="dots" role="img" aria-label={`Step ${s.step + 1} of ${STEPS.length}`}>{STEPS.map((x, i) => <i key={x.name} className={i < s.step! ? "past" : i === s.step ? "at" : ""} />)}</span>}</span>
+    <span className="at"><Pill s={s} />{s.step !== undefined && <span className="dots" role="img" aria-label={`Step ${nth(s.step)} of ${nth()}`}>{STEPS.map((x, i) => !x.skip && <i key={x.name} className={i < s.step! ? "past" : i === s.step ? "at" : ""} />)}</span>}</span>
     <span className={`doing${stale ? " stale" : ""}`}>{(r.active || r.attempt > 1) && r.attempt > 0 && <b>Run {r.attempt}</b>} {stale ? "No news for over 5 minutes" : s.now}</span>
     <span className="of">{r.kind && <Queue r={r} />}<Project id={r.project} names={names} /></span>
     <span className="who"><Avatar name={r.owner} />{r.owner ?? NOBODY}</span>

@@ -13,6 +13,8 @@
     "test": "node scripts/clean.ts && node scripts/test.ts",
     "test:browser": "playwright test",
     "pack": "node scripts/pack.ts",
+    "pack:local": "vite build --config apps/local/vite.config.ts --logLevel warn && node scripts/pack.ts plugin app",
+    "local": "node plugins/showrunner/app/showrunner.mjs",
     "fixtures": "vite --config tests/explorer/vite.config.ts",
     "demo": "vite build --config tests/explorer/vite.config.ts --outDir ../../node_modules/.demo --emptyOutDir --logLevel error && vite preview --config tests/explorer/vite.config.ts --outDir ../../node_modules/.demo --port 5191 --open /?mode=demo",
     "clean": "node scripts/clean.ts"

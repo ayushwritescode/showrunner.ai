@@ -9,6 +9,7 @@ const FILES = {
   intake: { from: "telemetry/ingest/supabase.ts", to: "telemetry/supabase/functions/events/index.js", options: { format: "esm", platform: "neutral", target: "es2022" }, after: "" },
   kit: { from: "scripts/factory/cli.ts", to: "templates/claude/factory/factory.mjs", options: { format: "esm", platform: "node", target: "node20" }, after: "" },
   plugin: { from: "scripts/local/cli.ts", to: "plugins/showrunner/skills/ticket/scripts/showrunner.mjs", options: { format: "esm", platform: "node", target: "node20" }, after: "" },
+  app: { from: "scripts/local/app.ts", to: "plugins/showrunner/app/showrunner.mjs", options: { format: "esm", platform: "node", target: "node20" }, after: "" },
 } as const;
 export type Pack = keyof typeof FILES;
 export async function build(name: Pack): Promise<string> {

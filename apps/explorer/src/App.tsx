@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useState, type ComponentType, type ReactNode } from "react";
 import { asSummary, NO_PROJECT, TRIAGE, type Link, type Member, type Org, type Power, type Press, type Seat, type Source, type Summary, type Text, type Waiting } from "./source.ts";
 import { readPlace, writePlace, type Place, type View } from "./view.ts";
 import { ago } from "./Parts.tsx";
@@ -19,7 +19,11 @@ const VIEWS: Record<View, { name: string; menu?: string; icon: Sign; about: stri
   teams: { name: "Teams", icon: "teams", about: "Who is in charge of which team, and what each agent does" },
   roles: { name: "Roles and skills", menu: "Roles", icon: "book", about: "What each agent is told and what it knows" },
   connect: { name: "Integrations", icon: "plug", about: "What Showrunner is connected to. A key goes in here once and is never shown again." },
+  setup: { name: "Set-up", icon: "plug", about: "The programs and projects that Showrunner uses on this computer" },
 };
+/** What only the dashboard on a developer's own computer has. */
+export interface Local { SetUp: ComponentType; NewTicket: ComponentType; Panel: ComponentType<{ row: Summary }> }
+const HERE: View[] = ["workflows", "board", "setup"];
 export const useNow = (every = 15_000) => {
   const [now, set] = useState(Date.now);
   useEffect(() => { const t = setInterval(() => set(Date.now()), every); return () => clearInterval(t); }, [every]);
@@ -32,7 +36,7 @@ function useTheme() {
   return [theme, () => set(THEMES[(THEMES.indexOf(theme) + 1) % 3]!)] as const;
 }
 
-export function App({ source }: { source: Source | null }) {
+export function App({ source, local }: { source: Source | null; local?: Local }) {
   const [user, setUser] = useState<string | null | undefined>(undefined);
   const [place, setPlace] = useState<Place>(() => readPlace(location.search));
   const [stored, setRows] = useState<Summary[] | null>(null);
@@ -104,7 +108,7 @@ export function App({ source }: { source: Source | null }) {
     </form>
     {error && <p role="alert" className="bad">{error}</p>}
   </Notice>;
-  const desk = source.desk ? orgs.find(o => o.may_connect) : undefined, ask = source.desk, view = place.view === "connect" && !desk ? "workflows" : place.view ?? "workflows", inside = !!(place.org && place.workflow), row = rows?.find(r => r.org === place.org && r.workflow === place.workflow);
+  const desk = source.desk ? orgs.find(o => o.may_connect) : undefined, ask = source.desk, may = (v: View) => (local ? HERE.includes(v) : v === "connect" ? !!desk : v !== "setup"), view = place.view && may(place.view) ? place.view : "workflows", inside = !!(place.org && place.workflow), row = rows?.find(r => r.org === place.org && r.workflow === place.workflow);
   const last = rows?.reduce((m, r) => (r.last_received > m ? r.last_received : m), "");
   // A filter on tickets hides the seats that have none of them.
   const narrow = !!(f.text || f.since || f.problems || place.queue || (f.stage && !board)), shown = narrow ? seats.filter(s => found.some(r => r.owner_id === s.id)) : seats.filter(s => (!f.owner || s.name === f.owner) && (!f.project || s.projects.includes(f.project)));
@@ -113,17 +117,17 @@ export function App({ source }: { source: Source | null }) {
   const list = { rows: found, names, now, steer, open: (r: Summary) => { if (!r.workflow.startsWith(TRIAGE)) go({ ...HOME, org: r.org, workflow: r.workflow }); else if (r.ticket_url?.startsWith("https://")) window.open(r.ticket_url, "_blank", "noopener"); } };
   return <div className="app">
     <nav className="side" aria-label="Views">
-      <span className="brand"><Icon name="show" /><b>Showrunner{orgs.length === 1 && <small>{orgs[0]!.name}</small>}</b></span>
-      {(Object.keys(VIEWS) as View[]).filter(v => v !== "connect" || desk).map(v => <button key={v} aria-current={view === v ? "page" : undefined} onClick={() => go({ ...HOME, view: v })}><Icon name={VIEWS[v].icon} />{VIEWS[v].menu ?? VIEWS[v].name}</button>)}
+      <span className="brand"><Icon name="show" /><b>Showrunner{local ? <small>on this computer</small> : orgs.length === 1 && <small>{orgs[0]!.name}</small>}</b></span>
+      {(Object.keys(VIEWS) as View[]).filter(may).map(v => <button key={v} aria-current={view === v ? "page" : undefined} onClick={() => go({ ...HOME, view: v })}><Icon name={VIEWS[v].icon} />{VIEWS[v].menu ?? VIEWS[v].name}</button>)}
       <span className="fill" />
       <span className={`link ${link}`} role="status"><span>{link === "live" ? "Connected" : "Offline"}</span>{last && <small>last news {ago(last, now)}</small>}</span>
       <button className="small" onClick={nextTheme} title="Light, dark, or as the system"><Icon name="theme" /><span>Theme: {theme}</span></button>
-      <button className="small" title="Sign out" onClick={() => void source.signOut()}><Icon name="out" /><span>Sign out</span></button>
+      {!local && <button className="small" title="Sign out" onClick={() => void source.signOut()}><Icon name="out" /><span>Sign out</span></button>}
     </nav>
     {error && <p role="alert" className="bar bad">Could not load the list: {error}</p>}
-    {inside ? <Explorer key={`${place.org}/${place.workflow}`} source={source} names={names} own={own} row={row} steer={steer(place.org!)} place={place} go={go} back={{ name: VIEWS[view].name, go: () => go({ ...HOME }) }} />
-      : <main className="page"><header className="top"><div><h1>{VIEWS[view].name}</h1><p>{VIEWS[view].about}</p></div></header>
-        {view === "connect" ? <Connect key={desk!.id} org={desk!} ask={ask!} now={now} /> : view === "roles" ? <Library list={library} pick={place.pick} set={pick => go({ pick })} /> : rows === null ? <p className="empty">Loading…</p> : !rows.length ? <p className="empty">No ticket has reported yet, or you have no access to a project.</p> : <>
+    {inside ? <Explorer key={`${place.org}/${place.workflow}`} source={source} names={names} own={own} row={row} steer={steer(place.org!)} place={place} go={go} back={{ name: VIEWS[view].name, go: () => go({ ...HOME }) }} extra={local && row && <local.Panel row={row} />} />
+      : <main className="page"><header className="top"><div><h1>{VIEWS[view].name}</h1><p>{VIEWS[view].about}</p></div>{local && view !== "setup" && !!rows?.length && <local.NewTicket />}</header>
+        {local && (view === "setup" || rows?.length === 0) ? <local.SetUp /> : view === "connect" ? <Connect key={desk!.id} org={desk!} ask={ask!} now={now} /> : view === "roles" ? <Library list={library} pick={place.pick} set={pick => go({ pick })} /> : rows === null ? <p className="empty">Loading…</p> : !rows.length ? <p className="empty">No ticket has reported yet, or you have no access to a project.</p> : <>
           <Queues rows={rows} queue={place.queue} set={queue => go({ queue })} />
           <Filters rows={queue} names={names} f={f} set={setF} stages={!board}>{view === "workflows" && <Sorting rows={rows} o={order} set={o => go({ sort: o.sort, turned: o.turned || undefined }, false)} />}</Filters>
           {link === "offline" && <p className="bar warn">Offline: this may be out of date.</p>}

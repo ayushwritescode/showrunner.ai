@@ -7,11 +7,12 @@ import { redact } from "../../contracts/redact.ts";
 import { judges, triesTheApp } from "../../contracts/roles.ts";
 import { forbidden } from "../factory/guard.ts";
 import { check as rules } from "../factory/rules.ts";
+import { finished, judged, judging, working, type Round } from "./report.ts";
 
 interface Point { id: string; text: string; refuses: boolean }
 interface Seen { id?: string; tried: string; saw: string; result: "met" | "unmet" | "open" }
 interface Review { role: string; head: string; verdict: "at work" | "accepted" | "returned" | "blocked"; seen: Seen[]; findings: string[] }
-interface Task { title: string; ticket?: string; base: string; branch: string; criteria: Point[]; tests: Record<string, { head: string; ok: boolean }>; dropped: string[]; reviews: Record<string, Review>; rounds: number }
+interface Task { title: string; ticket?: string; base: string; branch: string; criteria: Point[]; tests: Record<string, { head: string; ok: boolean }>; dropped: string[]; reviews: Record<string, Review>; rounds: number; round?: Round }
 
 const [command = "", ...args] = process.argv.slice(2);
 const stdin = () => readFileSync(0, "utf8");
@@ -53,20 +54,20 @@ function main(): number {
       need(!old || old.branch === branch, `Another ticket is open here, on ${old?.branch}. Finish it with "done", or use a worktree of its own`);
       const criteria: Point[] = (Array.isArray(p.criteria) ? p.criteria : []).map((c: any, i: number) => ({ id: `AC${i + 1}`, text: line(c?.text), refuses: c?.refuses === true }));
       need(criteria.length && criteria.every(c => c.text), "Write what must be true afterwards, one criterion for each point"); need(criteria.some(c => c.refuses), 'At least one criterion says what must be refused or must not happen ("refuses": true)');
-      const t: Task = { title: line(p.title, 200), ...(p.ticket && { ticket: line(p.ticket, 100) }), base, branch, criteria, tests: {}, dropped: [], reviews: {}, rounds: old?.rounds ?? 0 }; baseOf(t);
+      const t: Task = { title: line(p.title, 200), ...(p.ticket && { ticket: line(p.ticket, 100) }), base, branch, criteria, tests: {}, dropped: [], reviews: {}, rounds: old?.rounds ?? 0, ...(old?.round && { round: old.round }) }; baseOf(t);
       const no = git(".", "rev-parse", "--git-path", "info/exclude"), has = existsSync(no) ? readFileSync(no, "utf8") : ""; if (!/^evidence\/$/m.test(has)) { mkdirSync(dirname(no), { recursive: true }); appendFileSync(no, `${has && !has.endsWith("\n") ? "\n" : ""}evidence/\n`); }
-      keep(t); console.log(`Began on ${branch}, from ${base}:\n${criteria.map(c => `${c.id} ${c.text}`).join("\n")}`); return 0; }
+      working(t, !!old); keep(t); console.log(`Began on ${branch}, from ${base}:\n${criteria.map(c => `${c.id} ${c.text}`).join("\n")}`); return 0; }
     case "rules": { const bad = broken(mine()); bad.forEach(b => console.error(b)); console.log(bad.length ? 'Rules failed. Repair each place; a real exception gets a comment "rule-ok: <why>"' : "Rules passed"); return bad.length ? 1 : 0; }
     case "test": { // test <command…>: a result counts only for the revision it ran on
       const t = mine(), run = args.join(" "), was = head(); need(run, "Needs the command that runs the tests"); need(clean(), "Commit first: a test result belongs to one exact revision");
       const code = spawnSync(run, { shell: true, stdio: "inherit" }).status, still = head() === was && clean(); if (!still) console.error("The files changed during the test, so its result does not count");
-      const now = mine(); now.tests[run] = { head: was, ok: code === 0 && still }; keep(now); console.log(now.tests[run]!.ok ? "Passed" : "Failed"); return now.tests[run]!.ok ? 0 : 1; }
+      const now = mine(); working(now, true); now.tests[run] = { head: was, ok: code === 0 && still }; keep(now); console.log(now.tests[run]!.ok ? "Passed" : "Failed"); return now.tests[run]!.ok ? 0 : 1; }
     case "drop": { // drop "<command>" "<why>": a test that was mistyped or does not belong here. The text of the request names it
       const t = mine(), [run = "", why] = args; need(t.tests[run], `No such test. There are: ${Object.keys(t.tests).join("; ") || "none"}`); need(line(why), "Say why"); delete t.tests[run]; t.dropped.push(`${line(run, 200)} (${line(why, 200)})`); keep(t); console.log("Left out, and named in the text of the request"); return 0; }
     case "review": { // review <role>: before a reviewer starts. Writes down what they judge
       const t = mine(), role = roleOf(args[0]); need(judges(role), `"${role}" is no reviewer`); need(clean(), "Commit first: a reviewer judges one exact revision");
       mkdirSync("evidence", { recursive: true }); writeFileSync("evidence/change.diff", `${git(".", "diff", "--no-color", "--no-ext-diff", baseOf(t), "HEAD")}\n`); writeFileSync("evidence/summary.json", `${JSON.stringify({ head: head(), title: t.title, criteria: t.criteria, tests: t.tests }, null, 2)}\n`);
-      t.reviews[role] = { role, head: head(), verdict: "at work", seen: [], findings: [] }; keep(t); console.log(`${role} judges ${head()}`); return 0; }
+      t.reviews[role] = { role, head: head(), verdict: "at work", seen: [], findings: [] }; judging(t, role, head(), line(git(".", "log", "-1", "--format=%s"), 200), Object.entries(t.tests).filter(([, x]) => x.ok && x.head === head()).map(([c]) => c)); keep(t); console.log(`${role} judges ${head()}`); return 0; }
     case "verdict": { // verdict <role> <file>, with {"verdict":"accepted","seen":[{"id":"AC1","tried":"…","saw":"…","result":"met"}],"findings":["…"]}
       const role = roleOf(args[0]), p = given(1), t = mine(), r = t.reviews[role]; need(r, `Run "review ${role}" first`); need(["accepted", "returned", "blocked"].includes(p.verdict), 'The verdict is "accepted", "returned" or "blocked"');
       const seen: Seen[] = (Array.isArray(p.seen) ? p.seen : []).map((s: any) => ({ ...(s?.id && { id: line(s.id, 20) }), tried: line(s?.tried), saw: line(s?.saw), result: s?.result })), findings = (Array.isArray(p.findings) ? p.findings : []).map((f: unknown) => line(typeof f === "string" ? f : JSON.stringify(f)));
@@ -75,10 +76,10 @@ function main(): number {
         need(r.head === head() && clean(), "The code is not as it was when this review began, so it cannot be accepted"); need(seen.length, "Say what was tried and what was seen"); need(!seen.some(s => s.result === "unmet"), "A point is unmet, so it cannot be accepted");
         const left = triesTheApp(role) ? t.criteria.filter(c => !seen.some(s => s.id === c.id)) : []; need(!left.length, `Nothing was said about ${left.map(c => c.id).join(", ")}`); need(!triesTheApp(role) || seen.some(s => s.result === "met"), "Nothing was seen working");
       } else need(findings.length || seen.some(s => s.result !== "met"), "Say what has to be repaired, or what was missing");
-      if (p.verdict === "returned" && r.verdict !== "returned") t.rounds++; t.reviews[role] = { ...r, verdict: p.verdict, seen, findings }; keep(t); console.log(`${role}: ${p.verdict}`); return 0; }
+      if (p.verdict === "returned" && r.verdict !== "returned") t.rounds++; t.reviews[role] = { ...r, verdict: p.verdict, seen, findings }; judged(t, role, { verdict: p.verdict, seen, findings }, r.head); keep(t); console.log(`${role}: ${p.verdict}`); return 0; }
     case "status": { const t = load(); if (!t) { console.log("No ticket is open here"); return 0; } const no = git(".", "rev-parse", "--abbrev-ref", "HEAD") === t.branch ? open(t) : [`Stand on ${t.branch}`];
       console.log([`${t.title} (${t.branch}, from ${t.base}), rounds of corrections: ${t.rounds}`, ...t.criteria.map(c => `  ${c.id} ${c.text}`), ...Object.entries(t.tests).map(([c, x]) => `  Test ${x.ok ? "passed" : "failed"} on ${x.head.slice(0, 7)}: ${c}`), ...Object.values(t.reviews).flatMap(r => [`  ${r.role} ${r.verdict} on ${r.head.slice(0, 7)}`, ...r.findings.map(f => `    - ${f}`)]), no.length ? `Still open:\n${no.map(x => `  - ${x}`).join("\n")}` : "Ready for a pull request"].join("\n")); return 0; }
-    case "ready": { const t = mine(), no = open(t); if (no.length) { no.forEach(x => console.error(x)); return 1; } console.log(words(t)); return 0; }
+    case "ready": { const t = mine(), no = open(t); if (no.length) { no.forEach(x => console.error(x)); return 1; } finished(t); keep(t); console.log(words(t)); return 0; }
     case "done": rmSync(file(), { force: true }); console.log("Closed. The guard is off here"); return 0;
     case "guard": { // The hook before each command. Without an open ticket it is never in the way
       let why: string | null = null; try { const i = JSON.parse(stdin()), t = load(i?.cwd || "."); if (t) { const run = String(i?.tool_input?.command ?? ""), who = roleOf(i?.agent_type ?? "");

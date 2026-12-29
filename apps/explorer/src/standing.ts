@@ -12,12 +12,12 @@ export const WHO: Record<Who, { name: string; icon: Sign; about: string }> = {
   hold: { name: "On hold", icon: "hold", about: "Drafts, work that somebody stopped, and work that went quiet" },
   done: { name: "Finished", icon: "check", about: "Live, or cancelled" },
 };
-export const STEPS: { name: string; icon: Sign }[] = [
+export const STEPS: { name: string; icon: Sign; skip?: boolean }[] = [
   { name: "Planned", icon: "ticket" }, { name: "Build", icon: "build" }, { name: "Review", icon: "review" }, { name: "To staging", icon: "deploy" },
   { name: "Staging check", icon: "staging" }, { name: "Production request", icon: "pr" }, { name: "Live", icon: "live" }];
 /** One colour for each stage, everywhere the same (style.css). Colour says nothing else than the stage; red is only for what stopped. */
 export type Stage = "problem" | "triage" | "s0" | "s1" | "s2" | "s3" | "s4" | "s5" | "s6" | "hold" | "off";
-export const STAGES: { key: Stage; name: string; icon: Sign }[] = [
+export const STAGES: { key: Stage; name: string; icon: Sign; skip?: boolean }[] = [
   { key: "problem", name: "Needs attention", icon: "incident" }, { key: "triage", name: "In triage", icon: "message" }, ...STEPS.map((s, i) => ({ key: `s${i}` as Stage, ...s })),
   { key: "hold", name: "On hold", icon: "hold" }, { key: "off", name: "Cancelled", icon: "off" }];
 export const stageOf = (key: Stage) => STAGES.find(s => s.key === key)!;
@@ -44,6 +44,13 @@ const PLACE: Record<State | "In triage", Omit<Standing, "stage"> & { stage?: Sta
   Cancelled: { who: "done", stage: "off", now: "Cancelled" },
   Released: { who: "done", step: 6, now: "Live" },
 };
+/** On a developer's own computer there is no staging and no factory: those steps are left out, and the words say who acts. Called once, before anything is drawn. */
+export function onThisComputer() {
+  for (const n of [3, 4]) STEPS[n]!.skip = STAGES.find(s => s.key === `s${n}`)!.skip = true;
+  for (const [n, name] of [[5, "Pull request"], [6, "Merged"]] as const) STEPS[n]!.name = STAGES.find(s => s.key === `s${n}`)!.name = name;
+  Object.assign(PLACE.Queued, { now: "Waits for its turn", next: "An agent builds it" }); Object.assign(PLACE.Starting, { now: "The agent is starting" }); Object.assign(PLACE.Reviewing, { next: "The pull request" });
+  Object.assign(PLACE["Production PR"], { now: "Checked, waits for you", next: "You look at it and merge it" }); Object.assign(PLACE["Needs attention"], { now: "The agent stopped and needs you", next: "You answer or decide" }); Object.assign(PLACE.Released, { now: "Merged" }); Object.assign(PLACE["On hold"], { next: "You start it again" });
+}
 /** A machine's own note, such as "reviewer-tester finished", tells a reader nothing. */
 const said = (a?: string | null) => (a && !/^[a-z0-9-]+ (started|finished)$/.test(a) ? a : undefined);
 export function standing(r: Known): Standing {

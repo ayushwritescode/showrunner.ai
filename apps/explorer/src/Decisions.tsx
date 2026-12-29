@@ -4,7 +4,7 @@ import type { FactoryNode, Workflow } from "../../../contracts/project.ts";
 import { Icon } from "./icons.tsx";
 import { place, runOf } from "./view.ts";
 import { called } from "./names.ts";
-import { onStaging } from "./standing.ts";
+import { onStaging, STEPS } from "./standing.ts";
 import { own, points } from "./sense.ts";
 import { Long, Prose } from "./Parts.tsx";
 
@@ -50,7 +50,7 @@ function Short({ n, found }: { n: FactoryNode; found: string[] }) {
 
 /** What the person who merges has to know, in one sentence. */
 export function Ask({ w }: { w: Workflow }) {
-  if (!w.production || w.state === "Released") return null;
+  if (!w.production || w.state === "Released" || STEPS[4]!.skip) return null;
   const accepted = decisions(w).map(n => whole(w, n)).findLast(n => n.verdict === "accepted");
   return <p className="ask"><b>For the person who merges:</b> {accepted ? `${called(accepted)} accepted it${proofs(accepted) ? "" : ", without recorded evidence"}` : "no reviewer has accepted it"}; {onStaging(w) ? "it was seen working on staging" : "it has not been shown on staging yet"}.</p>;
 }

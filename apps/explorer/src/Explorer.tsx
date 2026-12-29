@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
 import type { StoredEvent } from "../../../contracts/events.ts";
 import type { FactoryEdge, FactoryNode } from "../../../contracts/project.ts";
 import type { Link, Source, Summary } from "./source.ts";
@@ -20,9 +20,9 @@ const inView = (e: HTMLElement | null) => { const row = e?.parentElement; if (e 
 const isFailure = (e: StoredEvent) => e.type === "node.failed" || e.type === "correction.requested" || ["failed", "blocked", "returned"].includes(e.data.verdict);
 const LEVELS: Record<Level, string> = { run: "Roles", detail: "Tools" };
 type Tab = "work" | "decisions" | "history";
-interface Props { source: Source; names: Record<string, string>; own: ReadonlySet<string>; row?: Summary; steer: Steering; back: { name: string; go: () => void }; place: Place; go: (p: Partial<Place>, step?: boolean) => void }
+interface Props { source: Source; names: Record<string, string>; own: ReadonlySet<string>; row?: Summary; steer: Steering; back: { name: string; go: () => void }; place: Place; go: (p: Partial<Place>, step?: boolean) => void; /** stands below where the ticket stands */ extra?: ReactNode }
 
-export function Explorer({ source, names, own, row, steer, place, go, back }: Props) {
+export function Explorer({ source, names, own, row, steer, place, go, back, extra }: Props) {
   const [events, setEvents] = useState<StoredEvent[] | null>(null);
   const [link, setLink] = useState<Link>("offline");
   const [error, setError] = useState("");
@@ -85,6 +85,7 @@ export function Explorer({ source, names, own, row, steer, place, go, back }: Pr
         {out(w.ticketUrl, w.ticketUrl?.includes("github.com") ? "github" : "clickup", w.ticketUrl?.includes("github.com") ? "Request" : "Ticket")}{out(w.production?.url, "github", "Production request")}{out(attempt?.sessionUrl, "claude", "Session")}</p></header>
     <Journey s={s} sure={sure} />
     <section className={`stand ${s.stage}`} aria-label="Where it stands"><Pill s={s} /><div><b>{s.now}</b>{w.reason && <p><Long text={w.reason} /></p>}<Ask w={w} /></div>{s.next && <p className="next"><small>Next</small>{s.next}</p>}{row && <Orders r={row} steer={steer} now={now} />}</section>
+    {extra}
     <div className="parts" role="group" aria-label="Parts of this ticket">{([["work", "Workflow"], ["decisions", `Decisions and evidence (${decided})`], ["history", "History"]] as [Tab, string][]).map(([k, n]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
     {tab === "decisions" ? <Decisions w={w} open={open} /> : tab === "history" ? <Story w={w} events={seen} open={open} moment={n => { setTab("work"); still(n); }} /> : !w.runs.length ? <section className="card nothing"><Icon name="teams" /><div><h2>{noRuns(w.state)[0]}</h2><p>{noRuns(w.state)[1]}.</p></div></section> : <>
     {cycles.length > 1 && <nav className="runs" aria-label="Runs"><ol>{cycles.map(a => { const steps = w.runs.filter(r => r.attempt === a.id), last = steps.at(-1)!, again = steps.filter(r => r.purpose === "correction").length, on = a.id === inside; return <li key={a.id} ref={on ? inView : undefined}><button className={on ? "on" : ""} aria-current={on ? "true" : undefined} onClick={() => jump.run(last.key)}>

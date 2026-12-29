@@ -93,7 +93,7 @@ type By = "" | "project" | "owner" | "kind";
 type Steered = ListProps & { steer: (org: string) => Steering };
 function Lane({ rows, names, now, open, steer }: Steered) {
   const [flipped, flip] = useState<ReadonlySet<string>>(new Set());
-  return <div className="board">{STAGES.map(c => {
+  return <div className="board">{STAGES.filter(c => !c.skip).map(c => {
     const own = rows.filter(r => standing(r).stage === c.key).sort(newest), wide = own.length > 0 && SHUT.includes(c.key) === flipped.has(c.key);
     if (!own.length && !c.key.startsWith("s")) return null;
     return <section key={c.key} className={`column ${c.key}${wide ? "" : " thin"}`} aria-label={`${c.name}, ${own.length}`}>

@@ -93,14 +93,14 @@ export function picture(w: Workflow, level: Level, attempt?: string, tight = fal
   return { boxes, lines: kept };
 }
 
-export type View = "workflows" | "board" | "teams" | "roles" | "connect";
+export type View = "workflows" | "board" | "teams" | "roles" | "connect" | "setup";
 export type Sort = "news" | "added" | "started" | "finished" | "title";
 export interface Place { view?: View; queue?: string; sort?: Sort; turned?: boolean; look?: string; org?: string; workflow?: string; attempt?: string; run?: string; pick?: string; at?: number; level: Level; with?: string }
 export const readPlace = (search: string): Place => {
   const q = new URLSearchParams(search), level = q.get("level"), view = q.get("view"), at = Number(q.get("at")), sort = q.get("sort");
   const get = (k: string) => q.get(k) ?? undefined;
   return {
-    view: view === "board" || view === "teams" || view === "roles" || view === "connect" ? view : "workflows", queue: get("queue"),
+    view: view === "board" || view === "teams" || view === "roles" || view === "connect" || view === "setup" ? view : "workflows", queue: get("queue"),
     sort: sort === "added" || sort === "started" || sort === "finished" || sort === "title" ? sort : undefined, turned: q.has("turned") || undefined,
     look: get("look"), org: get("org"), workflow: get("workflow"), attempt: get("attempt"), run: get("run"), pick: get("pick"), with: get("with"),
     at: Number.isInteger(at) && at > 0 ? at : undefined, level: level === "detail" ? level : "run",

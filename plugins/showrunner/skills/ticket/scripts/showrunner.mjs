@@ -2,7 +2,7 @@
 
 // scripts/local/cli.ts
 import { execFileSync as execFileSync2, spawnSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync as appendFileSync2, existsSync, mkdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 // contracts/redact.ts
@@ -105,18 +105,18 @@ function added(base) {
   }
   if (!from) throw new Error(`The base "${base}" is not here, so the rules cannot tell what is new. Fetch it with its history`);
   const out = /* @__PURE__ */ new Map(), whole = /* @__PURE__ */ new Map();
-  let file2 = "", head2 = false;
+  let file3 = "", head2 = false;
   for (const l of git2("diff", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--find-renames", "--src-prefix=a/", "--dst-prefix=b/", "-U0", from, "--").split("\n")) {
     if (l.startsWith("diff --git ")) {
       head2 = true;
-      file2 = "";
+      file3 = "";
     }
-    if (head2 && l.startsWith("+++ b/")) file2 = l.slice(6).replace(/\t?\r?$/, "");
+    if (head2 && l.startsWith("+++ b/")) file3 = l.slice(6).replace(/\t?\r?$/, "");
     if (l.startsWith("@@ ")) head2 = false;
-    const h = file2 && /^@@ .* \+(\d+)(?:,(\d+))? @@/.exec(l);
+    const h = file3 && /^@@ .* \+(\d+)(?:,(\d+))? @@/.exec(l);
     if (!h) continue;
-    const set = out.get(file2) ?? /* @__PURE__ */ new Set();
-    out.set(file2, set);
+    const set = out.get(file3) ?? /* @__PURE__ */ new Set();
+    out.set(file3, set);
     for (let n = 0; n < Number(h[2] ?? 1); n++) set.add(Number(h[1]) + n);
   }
   for (const f of git2("ls-files", "--others", "--exclude-standard").split("\n").filter(Boolean)) whole.set(f, { has: () => true });
@@ -124,31 +124,91 @@ function added(base) {
 }
 function check(base, sqlBuilders = []) {
   const found = RULES2.map((r) => ({ name: r.name, places: [] }));
-  for (const [file2, lines] of added(base)) {
-    if (OURS.test(file2)) continue;
+  for (const [file3, lines] of added(base)) {
+    if (OURS.test(file3)) continue;
     let bytes;
     try {
-      bytes = readFileSync(file2);
+      bytes = readFileSync(file3);
     } catch {
       continue;
     }
     const wide = bytes[0] === 255 && bytes[1] === 254;
     let text = bytes.toString(wide ? "utf16le" : "utf8");
-    if (text.includes("\0") && !CODE.test(file2)) continue;
+    if (text.includes("\0") && !CODE.test(file3)) continue;
     text = text.replace(/\r\n/g, "\n");
     const all = text.split("\n");
     RULES2.forEach((r, i) => {
-      if (r.only && !r.only.test(file2) || r.name === "no-sql-from-strings" && sqlBuilders.some((b) => file2 === b || file2.endsWith(`/${b}`))) return;
+      if (r.only && !r.only.test(file3) || r.name === "no-sql-from-strings" && sqlBuilders.some((b) => file3 === b || file3.endsWith(`/${b}`))) return;
       for (const m of text.matchAll(r.find)) {
         const first = text.slice(0, m.index).split("\n").length, last = first + m[0].split("\n").length - 1;
         let hit = 0;
         for (let n = first; n <= last && !hit; n++) if (lines.has(n)) hit = n;
         if (!hit || r.unless?.test(m[0]) || /(\/\/|\/\*|@\*|<!--|#)[ \t]*rule-ok:[ \t]*[A-Za-z]{3}/.test(all.slice(Math.max(0, first - 2), last).join("\n"))) continue;
-        found[i].places.push(`${file2}:${hit}`);
+        found[i].places.push(`${file3}:${hit}`);
       }
     });
   }
   return found;
+}
+
+// scripts/local/report.ts
+import { appendFileSync } from "node:fs";
+var file = process.env.SHOWRUNNER_OUTBOX;
+var attempt = process.env.SHOWRUNNER_ATTEMPT ?? "a1";
+var NAMES = { "reviewer-tester": "Reviewer/Tester", security: "Security", dba: "DBA", "infra-aws": "Infra AWS" };
+var tell = (e) => {
+  if (file) appendFileSync(file, `${JSON.stringify({ attempt, ...e })}
+`);
+};
+var run = (r) => `r${r.n}`;
+var builder = (r) => `b${r.n}`;
+function next(t, purpose) {
+  const old = t.round?.attempt === attempt ? t.round : void 0, r = t.round = { attempt, n: (old?.n ?? 0) + 1, nodes: {}, found: t.round?.attempt === attempt ? t.round.found : [] };
+  tell({ type: "run.started", run: run(r), data: { purpose, previous_run: old ? run(old) : null } });
+  tell({ type: "node.started", run: run(r), node: builder(r), data: { role: "Builder", branch: t.branch, ...purpose === "implementation" && { input: t.criteria.map((c) => `- ${c.text}`).join("\n").slice(0, 2e3) } } });
+}
+function working(t, again) {
+  if (file && t.round?.attempt !== attempt) next(t, again ? "recovery" : "implementation");
+}
+function judging(t, role, head2, about, tests) {
+  if (!file) return;
+  working(t, true);
+  const r = t.round;
+  if (!r.built) {
+    for (const f of r.found.filter((f2) => f2.open)) {
+      tell({ type: "finding.resolved", run: run(r), node: builder(r), data: { finding_id: f.id, summary: about.slice(0, 1e3) || "Repaired", revision: head2 } });
+      f.open = false;
+    }
+    tell({ type: "node.finished", run: run(r), node: builder(r), data: { verdict: "passed", revision: head2, output: [`- ${about}`, ...tests.map((x) => `- Passed: ${x}`)].join("\n").slice(0, 2e3) } });
+    r.built = true;
+  }
+  r.nodes[role] = `${role}-${run(r)}-${Object.keys(r.nodes).length + 1}`;
+  tell({ type: "node.started", run: run(r), node: r.nodes[role], data: { role: NAMES[role] ?? role, depends_on: [builder(r)], revision: head2 } });
+}
+function judged(t, role, a, head2) {
+  const r = t.round, node = r?.nodes[role];
+  if (!file || !r || !node) return;
+  for (const s of a.seen) tell({ type: "check.seen", run: run(r), node, data: { criterion: (t.criteria.find((c) => c.id === s.id)?.text ?? s.tried).slice(0, 300), tried: s.tried, saw: s.saw, result: s.result, revision: head2 } });
+  for (const f of a.findings) {
+    const id = `f${r.found.length + 1}`;
+    r.found.push({ id, open: true, node });
+    tell({ type: "finding.raised", run: run(r), node, data: { finding_id: id, summary: f } });
+  }
+  tell({ type: "node.finished", run: run(r), node, data: { verdict: a.verdict, revision: head2, ...a.findings.length && { output: a.findings.map((f) => `- ${f}`).join("\n").slice(0, 2e3) } } });
+  const here = Object.keys(r.nodes).map((k) => t.reviews[k]).filter((x) => !!x);
+  if (here.some((x) => x.verdict === "at work") || !here.some((x) => x.verdict === "returned")) return;
+  for (const x of here.filter((x2) => x2.verdict === "returned")) {
+    const from = r.nodes[x.role], own = r.found.filter((f) => f.open && f.node === from);
+    for (const f of own.length ? own : [void 0]) tell({ type: "correction.requested", run: run(r), node: from, to: `b${r.n + 1}`, data: { ...f && { finding_id: f.id }, next_run: `r${r.n + 1}` } });
+  }
+  tell({ type: "run.finished", run: run(r), data: { outcome: "correction" } });
+  next(t, "correction");
+}
+function finished(t) {
+  const r = t.round;
+  if (!file || !r || r.over || r.attempt !== attempt) return;
+  r.over = true;
+  tell({ type: "run.finished", run: run(r), data: { outcome: "accepted" } });
 }
 
 // scripts/local/cli.ts
@@ -163,13 +223,13 @@ var given = (at = 0) => {
   }
 };
 var git = (at, ...a) => execFileSync2("git", ["-C", at, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).trim();
-var file = (at = ".") => join(git(at, "rev-parse", "--absolute-git-dir"), "showrunner.json");
+var file2 = (at = ".") => join(git(at, "rev-parse", "--absolute-git-dir"), "showrunner.json");
 var load = (at = ".") => {
-  const f = file(at);
+  const f = file2(at);
   return existsSync(f) ? JSON.parse(readFileSync2(f, "utf8")) : null;
 };
 var keep = (t) => {
-  const f = file();
+  const f = file2();
   writeFileSync(`${f}.new`, JSON.stringify(t, null, 2));
   renameSync(`${f}.new`, f);
 };
@@ -232,14 +292,15 @@ function main() {
       const criteria = (Array.isArray(p.criteria) ? p.criteria : []).map((c, i) => ({ id: `AC${i + 1}`, text: line(c?.text), refuses: c?.refuses === true }));
       need(criteria.length && criteria.every((c) => c.text), "Write what must be true afterwards, one criterion for each point");
       need(criteria.some((c) => c.refuses), 'At least one criterion says what must be refused or must not happen ("refuses": true)');
-      const t = { title: line(p.title, 200), ...p.ticket && { ticket: line(p.ticket, 100) }, base, branch, criteria, tests: {}, dropped: [], reviews: {}, rounds: old?.rounds ?? 0 };
+      const t = { title: line(p.title, 200), ...p.ticket && { ticket: line(p.ticket, 100) }, base, branch, criteria, tests: {}, dropped: [], reviews: {}, rounds: old?.rounds ?? 0, ...old?.round && { round: old.round } };
       baseOf(t);
       const no = git(".", "rev-parse", "--git-path", "info/exclude"), has = existsSync(no) ? readFileSync2(no, "utf8") : "";
       if (!/^evidence\/$/m.test(has)) {
         mkdirSync(dirname(no), { recursive: true });
-        appendFileSync(no, `${has && !has.endsWith("\n") ? "\n" : ""}evidence/
+        appendFileSync2(no, `${has && !has.endsWith("\n") ? "\n" : ""}evidence/
 `);
       }
+      working(t, !!old);
       keep(t);
       console.log(`Began on ${branch}, from ${base}:
 ${criteria.map((c) => `${c.id} ${c.text}`).join("\n")}`);
@@ -252,23 +313,24 @@ ${criteria.map((c) => `${c.id} ${c.text}`).join("\n")}`);
       return bad.length ? 1 : 0;
     }
     case "test": {
-      const t = mine(), run = args.join(" "), was = head();
-      need(run, "Needs the command that runs the tests");
+      const t = mine(), run2 = args.join(" "), was = head();
+      need(run2, "Needs the command that runs the tests");
       need(clean(), "Commit first: a test result belongs to one exact revision");
-      const code = spawnSync(run, { shell: true, stdio: "inherit" }).status, still = head() === was && clean();
+      const code = spawnSync(run2, { shell: true, stdio: "inherit" }).status, still = head() === was && clean();
       if (!still) console.error("The files changed during the test, so its result does not count");
       const now = mine();
-      now.tests[run] = { head: was, ok: code === 0 && still };
+      working(now, true);
+      now.tests[run2] = { head: was, ok: code === 0 && still };
       keep(now);
-      console.log(now.tests[run].ok ? "Passed" : "Failed");
-      return now.tests[run].ok ? 0 : 1;
+      console.log(now.tests[run2].ok ? "Passed" : "Failed");
+      return now.tests[run2].ok ? 0 : 1;
     }
     case "drop": {
-      const t = mine(), [run = "", why] = args;
-      need(t.tests[run], `No such test. There are: ${Object.keys(t.tests).join("; ") || "none"}`);
+      const t = mine(), [run2 = "", why] = args;
+      need(t.tests[run2], `No such test. There are: ${Object.keys(t.tests).join("; ") || "none"}`);
       need(line(why), "Say why");
-      delete t.tests[run];
-      t.dropped.push(`${line(run, 200)} (${line(why, 200)})`);
+      delete t.tests[run2];
+      t.dropped.push(`${line(run2, 200)} (${line(why, 200)})`);
       keep(t);
       console.log("Left out, and named in the text of the request");
       return 0;
@@ -283,6 +345,7 @@ ${criteria.map((c) => `${c.id} ${c.text}`).join("\n")}`);
       writeFileSync("evidence/summary.json", `${JSON.stringify({ head: head(), title: t.title, criteria: t.criteria, tests: t.tests }, null, 2)}
 `);
       t.reviews[role] = { role, head: head(), verdict: "at work", seen: [], findings: [] };
+      judging(t, role, head(), line(git(".", "log", "-1", "--format=%s"), 200), Object.entries(t.tests).filter(([, x]) => x.ok && x.head === head()).map(([c]) => c));
       keep(t);
       console.log(`${role} judges ${head()}`);
       return 0;
@@ -303,6 +366,7 @@ ${criteria.map((c) => `${c.id} ${c.text}`).join("\n")}`);
       } else need(findings.length || seen.some((s) => s.result !== "met"), "Say what has to be repaired, or what was missing");
       if (p.verdict === "returned" && r.verdict !== "returned") t.rounds++;
       t.reviews[role] = { ...r, verdict: p.verdict, seen, findings };
+      judged(t, role, { verdict: p.verdict, seen, findings }, r.head);
       keep(t);
       console.log(`${role}: ${p.verdict}`);
       return 0;
@@ -324,11 +388,13 @@ ${no.map((x) => `  - ${x}`).join("\n")}` : "Ready for a pull request"].join("\n"
         no.forEach((x) => console.error(x));
         return 1;
       }
+      finished(t);
+      keep(t);
       console.log(words2(t));
       return 0;
     }
     case "done":
-      rmSync(file(), { force: true });
+      rmSync(file2(), { force: true });
       console.log("Closed. The guard is off here");
       return 0;
     case "guard": {
@@ -336,8 +402,8 @@ ${no.map((x) => `  - ${x}`).join("\n")}` : "Ready for a pull request"].join("\n"
       try {
         const i = JSON.parse(stdin()), t = load(i?.cwd || ".");
         if (t) {
-          const run = String(i?.tool_input?.command ?? ""), who = roleOf(i?.agent_type ?? "");
-          why = who && !judges(who) && /showrunner\.mjs["']?\s+verdict\b/.test(run) ? "Who built a change does not judge it" : forbidden(run, t.branch, who);
+          const run2 = String(i?.tool_input?.command ?? ""), who = roleOf(i?.agent_type ?? "");
+          why = who && !judges(who) && /showrunner\.mjs["']?\s+verdict\b/.test(run2) ? "Who built a change does not judge it" : forbidden(run2, t.branch, who);
           why &&= local(why);
         }
       } catch {
