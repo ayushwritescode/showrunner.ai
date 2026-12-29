@@ -103,6 +103,7 @@ Your browser opens and asks **what should be built.** That is the whole set-up w
 
 **A real project needs more than its code to run.**
 - **Settings files,** such as `.env`, are left out by Git, so a copy lacks them. With a project's first ticket Showrunner asks once which ones may be copied. It shows only their names, and marks those that look like a live system. The agent can read what is in them, and what it reads goes to Claude: choose only files for development. A file that Git would not ignore in the copy is never copied.
+- **A ticket starts from what is on the server,** not from commits that you have not pushed. If such commits or a settings file are missing in the copy, the ticket's page says so.
 - **How to install, start and test it** is written down by the first ticket that gets to the end, and given to every later one. Both are under Set-up, where you can change them.
 
 **What the agent does.** It writes the criteria, builds, runs your tests, starts your app and hands the change to fresh reviewers. What they return is repaired and judged again. The text of the pull request says what was seen, like this one, shortened from a real run on a small example app:
@@ -328,7 +329,7 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 | Cloud | In use on real tickets, at one organisation |
 | Learning by every role | New. Tested by programs, not yet seen on a real ticket |
 | Local, the app | New. A whole ticket with a real agent on Windows, on a small example app |
-| Local, settings files, going on after a cut | New. Seen with a real agent on Windows, on a small example app: it was ended by force and went on after two seconds |
+| Local, settings files, going on after a cut | New. Seen with real agents on Windows, on a small example app that does not start without its `.env`: two agents were ended by force, went on within seconds and got to "ready" |
 | Local, tickets through Claude's connections | New. Seen with ClickUp only |
 | Local, installing programs and opening sign-ins | Built, not yet tried on a computer where they are missing |
 | Local, a ticket in the cloud | Built, not yet tried on a whole ticket |
