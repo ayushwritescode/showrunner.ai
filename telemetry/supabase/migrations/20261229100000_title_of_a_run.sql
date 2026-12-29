@@ -55,7 +55,7 @@ begin
     (select min(received_at) from public.events where org = p_org and workflow = p_workflow and type = 'attempt.started'), fresh, w.last_cursor,
     private.run_agents(p_org, p_workflow))
   on conflict (org, workflow) do update set (project, ticket, title, cycle, ticket_url, owner_id, owner, state, reason, active, role, activity, attempt, run,
-    corrections, failures, incomplete, environment, started_at, last_received, cursor, agents) = (excluded.project, excluded.ticket, excluded.title, excluded.cycle, excluded.ticket_url,
+    corrections, failures, incomplete, environment, started_at, last_received, cursor, agents) = (excluded.project, excluded.ticket, coalesce(nullif(excluded.title, ''), t.title), excluded.cycle, excluded.ticket_url,
     excluded.owner_id, excluded.owner, excluded.state, excluded.reason, excluded.active, excluded.role, excluded.activity, excluded.attempt, excluded.run, excluded.corrections,
     excluded.failures, excluded.incomplete, excluded.environment, excluded.started_at, excluded.last_received, excluded.cursor, excluded.agents);
 end $$;
