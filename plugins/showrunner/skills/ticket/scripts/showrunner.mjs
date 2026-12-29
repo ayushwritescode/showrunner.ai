@@ -2,8 +2,8 @@
 
 // scripts/local/cli.ts
 import { execFileSync as execFileSync2, spawnSync } from "node:child_process";
-import { appendFileSync as appendFileSync2, existsSync, mkdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { appendFileSync as appendFileSync2, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync2, renameSync, rmSync, writeFileSync } from "node:fs";
+import { dirname as dirname2, join as join2 } from "node:path";
 
 // contracts/redact.ts
 var RULES = [
@@ -54,7 +54,7 @@ var parts = (s) => s.split(/&&|\|\||[;|\n&]/).map((x) => x.trim()).filter(Boolea
 var words = (s) => (s.match(/"[^"]*"|'[^']*'|\S+/g) ?? []).map((w) => w.replace(/^(["'])(.*)\1$/, "$2"));
 var merges = (part, c) => !!c && new RegExp(`^gh api (?:-X|--method) PUT "?/?repos/${c.repo.replace(/[.]/g, "\\.")}/pulls/${c.number}/merge"? -f "?sha=${c.head}"? -f "?merge_method=squash"?(?: -f commit_title=(?:"[^"$\`]*"|'[^']*'))?$`).test(part);
 function forbidden(command2, branch, agent = "", cleared) {
-  const own = branch ? `Push only your own branch: git push origin HEAD:${branch}` : "Run factory.mjs begin first; then push only your own branch";
+  const own2 = branch ? `Push only your own branch: git push origin HEAD:${branch}` : "Run factory.mjs begin first; then push only your own branch";
   for (const part of parts(command2.replace(/\\\n/g, " "))) {
     if (!(judges(agent) || /^general/i.test(agent)) && /factory\.mjs["']?\s+judged\b/.test(part)) return "Who built a change does not judge it: a fresh reviewer runs judged";
     const w = words(part), g = w.findIndex((x) => /(^|\/)git$/.test(x)), p = g < 0 ? -1 : w.indexOf("push", g + 1);
@@ -62,7 +62,7 @@ function forbidden(command2, branch, agent = "", cleared) {
       if (judges(agent)) return "A reviewer judges and pushes nothing";
       if (agent && !writes(agent)) return "Only the session itself and its one writer push";
       const rest = w.slice(p + 1).filter((x) => !/^\d?>/.test(x)), flags = rest.filter((x) => x.startsWith("-")), refs = rest.filter((x) => !x.startsWith("-")).slice(1);
-      if (flags.some((f) => /^(--all|--mirror|--tags|--delete|-d|--prune|--follow-tags)$/.test(f)) || !branch || !refs.length || refs.some((r) => ![branch, `${branch}-staging`].includes((r.replace(/^\+/, "").split(":").at(-1) ?? "").replace(/^refs\/heads\//, "")))) return own;
+      if (flags.some((f) => /^(--all|--mirror|--tags|--delete|-d|--prune|--follow-tags)$/.test(f)) || !branch || !refs.length || refs.some((r) => ![branch, `${branch}-staging`].includes((r.replace(/^\+/, "").split(":").at(-1) ?? "").replace(/^refs\/heads\//, "")))) return own2;
     }
     if (!agent && merges(part, cleared)) continue;
     if (/(^|[\s/])gh(\s|$)|api\.github\.com/.test(part) && (/\bpr\s+(merge|review)\b|\/pulls\/\d+\/merge\b|\/merges\b|\/git\/refs|\/branches\/|\/dispatches\b|mergePullRequest|updateRef|enablePullRequestAutoMerge/.test(part) || /\/pulls\/\d+\/reviews\b/.test(part) && /\s(-X|--method|-f|-F|--field|--raw-field|--input|-d|--data\S*)/.test(part) || /\/contents\//.test(part) && /(-X|--method)[\s=]*(PUT|DELETE)/i.test(part))) return "A session merges only its own request into staging: run factory.mjs to-staging <number> first and use exactly the command it prints. Nothing else on GitHub is merged, approved, started or moved";
@@ -161,8 +161,25 @@ function onlyReads(name) {
 }
 
 // scripts/local/report.ts
-import { appendFileSync } from "node:fs";
-var file = process.env.SHOWRUNNER_OUTBOX;
+import { appendFileSync, existsSync, realpathSync } from "node:fs";
+import { dirname, join } from "node:path";
+function own(folder) {
+  const real = (p) => {
+    const r = realpathSync.native(p);
+    return process.platform === "win32" ? r.toLowerCase() : r;
+  };
+  try {
+    let at = process.cwd();
+    while (!existsSync(join(at, ".git"))) {
+      if (dirname(at) === at) return false;
+      at = dirname(at);
+    }
+    return real(at) === real(folder);
+  } catch {
+    return false;
+  }
+}
+var file = !process.env.SHOWRUNNER_FOLDER || own(process.env.SHOWRUNNER_FOLDER) ? process.env.SHOWRUNNER_OUTBOX : void 0;
 var attempt = process.env.SHOWRUNNER_ATTEMPT ?? "a1";
 var NAMES = { "reviewer-tester": "Reviewer/Tester", security: "Security", dba: "DBA", "infra-aws": "Infra AWS" };
 var tell = (e) => {
@@ -207,8 +224,8 @@ function judged(t, role, a, head2) {
   const here = Object.keys(r.nodes).map((k) => t.reviews[k]).filter((x) => !!x);
   if (here.some((x) => x.verdict === "at work") || !here.some((x) => x.verdict === "returned")) return;
   for (const x of here.filter((x2) => x2.verdict === "returned")) {
-    const from = r.nodes[x.role], own = r.found.filter((f) => f.open && f.node === from);
-    for (const f of own.length ? own : [void 0]) tell({ type: "correction.requested", run: run(r), node: from, to: `b${r.n + 1}`, data: { ...f && { finding_id: f.id }, next_run: `r${r.n + 1}` } });
+    const from = r.nodes[x.role], own2 = r.found.filter((f) => f.open && f.node === from);
+    for (const f of own2.length ? own2 : [void 0]) tell({ type: "correction.requested", run: run(r), node: from, to: `b${r.n + 1}`, data: { ...f && { finding_id: f.id }, next_run: `r${r.n + 1}` } });
   }
   tell({ type: "run.finished", run: run(r), data: { outcome: "correction" } });
   next(t, "correction");
@@ -232,10 +249,10 @@ var given = (at = 0) => {
   }
 };
 var git = (at, ...a) => execFileSync2("git", ["-C", at, ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], maxBuffer: 1 << 28 }).trim();
-var file2 = (at = ".") => join(git(at, "rev-parse", "--absolute-git-dir"), "showrunner.json");
+var file2 = (at = ".") => join2(git(at, "rev-parse", "--absolute-git-dir"), "showrunner.json");
 var load = (at = ".") => {
   const f = file2(at);
-  return existsSync(f) ? JSON.parse(readFileSync2(f, "utf8")) : null;
+  return existsSync2(f) ? JSON.parse(readFileSync2(f, "utf8")) : null;
 };
 var keep = (t) => {
   const f = file2();
@@ -303,9 +320,9 @@ function main() {
       need(criteria.some((c) => c.refuses), 'At least one criterion says what must be refused or must not happen ("refuses": true)');
       const t = { title: line(p.title, 200), ...p.ticket && { ticket: line(p.ticket, 100) }, base, branch, criteria, tests: {}, dropped: [], reviews: {}, rounds: old?.rounds ?? 0, ...old?.round && { round: old.round } };
       baseOf(t);
-      const no = git(".", "rev-parse", "--git-path", "info/exclude"), has = existsSync(no) ? readFileSync2(no, "utf8") : "";
+      const no = git(".", "rev-parse", "--git-path", "info/exclude"), has = existsSync2(no) ? readFileSync2(no, "utf8") : "";
       if (!/^evidence\/$/m.test(has)) {
-        mkdirSync(dirname(no), { recursive: true });
+        mkdirSync(dirname2(no), { recursive: true });
         appendFileSync2(no, `${has && !has.endsWith("\n") ? "\n" : ""}evidence/
 `);
       }

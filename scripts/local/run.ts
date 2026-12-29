@@ -48,7 +48,11 @@ async function folder(t: Ticket, s: Shop) {
   if (!r.ok) throw new Error(`The folder for the ticket could not be made: ${one(r.out)}`);
   await settings(t, s);
 }
-async function settings(t: Ticket, s: Shop) { const left = await bring(s.settings ?? [], s.folder, t.folder); if (left.length) console.error(`${t.ticket}: not copied, because it is gone or Git would not ignore it there: ${left.join(", ")}`); }
+/** Copies the agreed settings files, and notes for the ticket's page what the copy lacks. */
+async function settings(t: Ticket, s: Shop) {
+  const left = await bring(s.settings ?? [], s.folder, t.folder), far = `refs/remotes/origin/${s.base}`, own = await known(s.folder, far) ? Number((await later("git", ["rev-list", "--count", `refs/heads/${s.base}`, `^${far}`, `^refs/heads/${t.branch}`], s.folder)).out) || 0 : 0;
+  t.missing = [...(own ? [`${own === 1 ? "One commit" : `${own} commits`} of your branch ${s.base}, because a ticket starts from what is on the server. Push first if the ticket needs them`] : []), ...left.map(f => `${f}, because ${existsSync(join(s.folder, f)) ? "Git would not ignore it there. Put it into .gitignore, and push that" : "it is no longer in your folder"}`)]; keep(t);
+}
 /** What its conversation is called in Claude Code. After a hard stop it also shows which process was ours. */
 const called = (t: Ticket) => `Showrunner ${t.ticket} ${t.title}`.replace(/[^\p{L}\p{N} .-]/gu, "").slice(0, 60).trim();
 const ALLOWED = "Bash,PowerShell,Read,Write,Edit,Glob,Grep,Task,Agent,Skill,TodoWrite";
@@ -71,7 +75,7 @@ async function begin(t: Ticket) {
     t.attempt++; delete t.wants; delete t.said; delete t.request; t.started ??= new Date().toISOString(); const attempt = `a${t.attempt}`, box = place(t.workflow, `reports-${attempt}.jsonl`), log = place(t.workflow, `output-${attempt}.log`); writeFileSync(box, ""); keep(t);
     const name = userInfo().username.slice(0, 80); if (t.attempt === 1) add(t.workflow, { source: "factory", type: "owner.assigned", data: { owner: "me", name } });
     add(t.workflow, { type: "attempt.started", attempt, data: { fde: name, ticket: t.ticket, title: t.title } });
-    const p = spawn(program.file, [...program.first, ...claude(t, session)], { cwd: t.folder, env: surroundings({ SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
+    const p = spawn(program.file, [...program.first, ...claude(t, session)], { cwd: t.folder, env: surroundings({ SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt, SHOWRUNNER_FOLDER: t.folder }), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
     const j: Job = { p, read: 0, timer: setInterval(() => { gather(t, j, box); void isOver(t, j); }, 700) }; jobs.set(t.workflow, j); if (p.pid) { t.pid = p.pid; keep(t); } say("state", null);
     let rest = "", last = "", bad = "", beat = 0, told = "";
     const note = (who: string, text: string) => { const l = `${new Date().toISOString()}\t${who}\t${redact(text).replace(/[\r\n]+/g, " ⏎ ").slice(0, 4000)}\n`; appendFileSync(log, l); say("output", { workflow: t.workflow, line: l }); };
@@ -98,7 +102,7 @@ const whetherReady = async (t: Ticket, more: Record<string, string> = {}) => { c
 const READY = "Checked and ready. Look at it, then open the pull request";
 /** The agent has ended. What counts is what the ticket tool says, not what the agent says about itself. */
 async function close(t: Ticket, j: Job, box: string, attempt: string, code: number | null, last: string, bad: string) {
-  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
+  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt, SHOWRUNNER_FOLDER: t.folder }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
   const notes = join(t.folder, "evidence/project.md"), s = shops.find(s => s.id === t.project); if (ready.ok && s && !s.own && existsSync(notes)) { const how = redact(readFileSync(notes, "utf8")).trim().slice(0, 4000); if (how) { s.how = how; keepShops(); } }
   // Ended without its last answer: something ended it from outside. It goes on where it was, but not for ever.
   const cut = !stopped && !ready.ok && !closing && j.begun && !j.answered && !!t.session && (t.cut ?? 0) < 2;

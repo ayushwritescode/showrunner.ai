@@ -69,3 +69,9 @@ test("the reviewers alone: both manifests agree, the skill names each of them, a
   for (const f of readdirSync(join(pack, "agents"))) { const agent = text(`agents/${f}`); assert.ok(readRole(f.slice(0, -3), agent)?.about, f); assert.ok(skill.includes(`\`${f.slice(0, -3)}\``), f); assert.doesNotMatch(agent, /evidence\/|showrunner\.mjs|rule-ok/, f); assert.doesNotMatch(/^tools: .+$/m.exec(agent)![0], /Edit|Write/, f); }
   assert.ok(JSON.parse(readFileSync(join(PLUGIN, "../../.claude-plugin/marketplace.json"), "utf8")).plugins.some((p: any) => p.name === a.name && existsSync(join(PLUGIN, "../..", p.source))));
 });
+
+test("only the ticket's own copy reports, not a repository that some program of the agent works in", () => {
+  const says = (folder: (own: string) => string) => { const r = repo(), box = join(r.dir, "evidence", "box.jsonl"), file = r.put("ticket.json", TICKET); r.git("switch", "-qc", "shop-12");
+    const p = spawnSync(process.execPath, [TOOL, "start", file], { cwd: r.dir, encoding: "utf8", env: { ...process.env, SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: "a1", SHOWRUNNER_FOLDER: folder(r.dir) } }); assert.equal(p.status, 0, p.stderr); return existsSync(box); };
+  assert.equal(says(own => own), true); assert.equal(says(() => tmpdir()), false);
+});

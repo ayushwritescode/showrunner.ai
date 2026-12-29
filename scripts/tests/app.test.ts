@@ -1,7 +1,7 @@
 // Showrunner Local: who gets in, a ticket from its text to the pull request, and what it knows about a project.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { build } from "../pack.ts";
 import { APP, app, ask, at, begin, call, calls, events, far, git, mine, PORT, printedKey, row, shop, ticket, top, until } from "./app.bench.ts";
@@ -36,5 +36,8 @@ test("settings files are asked about once, by name only, and what a ticket found
   const how = (await shopNow()).how; assert.match(how, /npm ci/); assert.doesNotMatch(how, /hunter2/, "no password in the notes");
   assert.equal((await call("how", { project: "shop", how: "My own notes: npm ci" })).code, 200); const w = await ticket("Second one"); await at(w, "Production PR"); const c = calls().at(-1); assert.deepEqual(c.files, [".env"]); assert.match(c.words, /npm ci/); assert.match(c.words, /copied here[^]*\.env/); assert.doesNotMatch(JSON.stringify(c) + JSON.stringify(await events(w)) + JSON.stringify(await call("more", { workflow: w })), /only-for-here/, "what is in it goes nowhere");
   assert.equal((await shopNow()).how, "My own notes: npm ci", "what the developer wrote stays"); assert.equal(git(shop, "ls-tree", "-r", "--name-only", (await call("more", { workflow: w })).branch).includes(".env"), false); assert.equal((await call("how", { project: "shop", how: "Start: npm run dev" })).code, 200); assert.equal((await shopNow()).how, "Start: npm run dev"); assert.equal((await call("state")).here, "shop"); assert.equal((await call("press", { workflow: w, order: "Cancel" })).code, 200);
+  // What the copy lacks is said on the ticket's page, not only in the window of the program.
+  assert.deepEqual((await call("more", { workflow: w })).missing, []); const env = readFileSync(join(shop, ".env")); rmSync(join(shop, ".env")); git(shop, "-c", "user.name=Ann", "-c", "user.email=ann@example.com", "commit", "-q", "--allow-empty", "-m", "Not pushed");
+  const v = await ticket("Third one"); await at(v, "Production PR"); assert.match((await call("more", { workflow: v })).missing.join("\n"), /^One commit of your branch main[^]*\n\.env, because it is no longer in your folder$/); writeFileSync(join(shop, ".env"), env); assert.equal((await call("press", { workflow: v, order: "Cancel" })).code, 200);
 });
 

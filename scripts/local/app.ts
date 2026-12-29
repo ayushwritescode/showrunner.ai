@@ -48,7 +48,7 @@ let looking: Promise<Tool[]> | null = null;
 const check = () => looking ??= look().then(l => { const was = JSON.stringify(tools); tools = l; looked = Date.now(); if (JSON.stringify(l) !== was) say("state", null); return l; }).finally(() => { looking = null; });
 const now = () => ({ projects: shops, here, tools, installing, busy: [...tickets.keys()].filter(busy), ready: tools.length > 0 && tools.filter(t => t.needed).every(t => t.installed && t.signedIn !== false) });
 const ticketOf = (b: any): Ticket => { const t = tickets.get(String(b.workflow ?? "")); need(t, "This ticket is not here"); return t; };
-const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
+const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, missing: t.missing ?? [], request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
 
 async function setUp(all: boolean) { // What is missing, one after another, then the sign-in. A person pressed the button for it.
   need(!installing, "Something is being installed already");

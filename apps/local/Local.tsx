@@ -10,7 +10,7 @@ interface Project { id: string; name: string; folder: string; base: string; gith
 interface Offer { name: string; live: boolean }
 interface Tool { id: string; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; install?: string; signIn?: string }
 interface State { projects: Project[]; here?: string; tools: Tool[]; installing: { id: string; name: string; failed?: string } | null; busy: string[]; ready: boolean }
-interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
+interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; missing: string[]; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
 interface Issue { ticket: string; title: string; text: string; url: string; bug: boolean }
 
 function useLocal() {
@@ -136,6 +136,7 @@ export function Panel({ row }: { row: Summary }) {
   if (!m) return null;
   const stopped = row.state === "Needs attention" || row.state === "On hold", go = (what: string, more: object = {}) => call(what, { workflow: row.workflow, ...more });
   return <div className="local">
+    {m.missing.length > 0 && row.state !== "Released" && row.state !== "Cancelled" && <section className="card"><h2>Not in the agent's copy</h2><ul>{m.missing.map(x => <li key={x}>{x}.</li>)}</ul></section>}
     {m.where === "cloud" && row.state !== "Released" && row.state !== "Cancelled" && <section className="card"><h2>Runs in the cloud</h2><p>Follow the session and answer it in Claude. It ends with a draft pull request from the branch <code>{m.branch}</code>.</p>
       <p className="line"><a className="button" href="https://claude.ai/code" target="_blank" rel="noreferrer"><Brand name="claude" />Open Claude</a><button disabled={!!busy} onClick={() => void act("news", async () => setNews((await go("news")).news))}>Is there a pull request?</button>{news && <span role="status">{news}</span>}</p></section>}
     {m.request && m.where === "here" && <section className="card"><h2>{m.pull ? "The pull request is open" : "Checked and ready"}</h2>

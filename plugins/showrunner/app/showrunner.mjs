@@ -878,8 +878,9 @@ async function folder(t, s) {
   await settings(t, s);
 }
 async function settings(t, s) {
-  const left = await bring(s.settings ?? [], s.folder, t.folder);
-  if (left.length) console.error(`${t.ticket}: not copied, because it is gone or Git would not ignore it there: ${left.join(", ")}`);
+  const left = await bring(s.settings ?? [], s.folder, t.folder), far = `refs/remotes/origin/${s.base}`, own = await known(s.folder, far) ? Number((await later("git", ["rev-list", "--count", `refs/heads/${s.base}`, `^${far}`, `^refs/heads/${t.branch}`], s.folder)).out) || 0 : 0;
+  t.missing = [...own ? [`${own === 1 ? "One commit" : `${own} commits`} of your branch ${s.base}, because a ticket starts from what is on the server. Push first if the ticket needs them`] : [], ...left.map((f) => `${f}, because ${existsSync4(join4(s.folder, f)) ? "Git would not ignore it there. Put it into .gitignore, and push that" : "it is no longer in your folder"}`)];
+  keep(t);
 }
 var called = (t) => `Showrunner ${t.ticket} ${t.title}`.replace(/[^\p{L}\p{N} .-]/gu, "").slice(0, 60).trim();
 var ALLOWED = "Bash,PowerShell,Read,Write,Edit,Glob,Grep,Task,Agent,Skill,TodoWrite";
@@ -923,7 +924,7 @@ The user adds: ${want2.words}` : ""}`;
     const name = userInfo().username.slice(0, 80);
     if (t.attempt === 1) add(t.workflow, { source: "factory", type: "owner.assigned", data: { owner: "me", name } });
     add(t.workflow, { type: "attempt.started", attempt, data: { fde: name, ticket: t.ticket, title: t.title } });
-    const p = spawn2(program.file, [...program.first, ...claude(t, session)], { cwd: t.folder, env: surroundings({ SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
+    const p = spawn2(program.file, [...program.first, ...claude(t, session)], { cwd: t.folder, env: surroundings({ SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt, SHOWRUNNER_FOLDER: t.folder }), stdio: ["pipe", "pipe", "pipe"], windowsHide: true, detached: process.platform !== "win32" });
     const j = { p, read: 0, timer: setInterval(() => {
       gather(t, j, box);
       void isOver(t, j);
@@ -1030,7 +1031,7 @@ var whetherReady = async (t, more = {}) => {
 };
 var READY = "Checked and ready. Look at it, then open the pull request";
 async function close(t, j, box, attempt, code, last, bad) {
-  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt });
+  const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt, SHOWRUNNER_FOLDER: t.folder });
   gather(t, j, box);
   t.said = redact(last).slice(0, 8e3) || void 0;
   delete t.pid;
@@ -1265,7 +1266,7 @@ function serve() {
     need(t, "This ticket is not here");
     return t;
   };
-  const more = (t) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync5(t.folder) ? t.folder : null, said: t.said ?? null, request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find((s) => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
+  const more = (t) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync5(t.folder) ? t.folder : null, said: t.said ?? null, missing: t.missing ?? [], request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find((s) => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
   async function setUp(all) {
     need(!installing, "Something is being installed already");
     for (const t of TOOLS) if ((all || t.needed) && !find(t.id)) {
