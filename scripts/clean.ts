@@ -10,10 +10,12 @@ const FORMS: [string, RegExp][] = [
 ];
 const own = existsSync(".private-words") ? readFileSync(".private-words", "utf8").split(/\r?\n/).map(w => w.trim()).filter(w => w && !w.startsWith("#")) : [];
 if (own.length) FORMS.push(["a word of an organisation", new RegExp(`(?<![A-Za-z0-9])(${own.map(w => w.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*$/, "[a-z0-9]*")).join("|")})(?![a-z0-9])`, "i")]);
+// Its own address on GitHub has to stand in the instructions, also when the name of its owner is one of those words.
+const HERE = (() => { try { return /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(execFileSync("git", ["remote", "get-url", "origin"], { encoding: "utf8" }))?.[1]; } catch { return undefined; } })();
 const files = execFileSync("git", ["ls-files", "-co", "--exclude-standard", "-z"], { encoding: "utf8" }).split("\0").filter(f => f && existsSync(f)); let bad = 0;
 for (const f of files) {
   if (/(^|\/)(\.env(?!\.example)|.*\.(pem|key|pfx|p12)$)/.test(f)) { bad++; console.log(`${f}: such a file does not belong here`); }
-  if (/\.(png|ico|woff2?)$/.test(f)) continue; const lines = readFileSync(f, "utf8").split("\n");
+  if (/\.(png|gif|ico|woff2?)$/.test(f)) continue; const text = readFileSync(f, "utf8"), lines = (HERE ? text.replaceAll(HERE, "") : text).split("\n");
   // What was found is not repeated: this output may be kept somewhere.
   lines.forEach((l, i) => { for (const [what, form] of FORMS) if (!(f === "package-lock.json" && what !== "a key" && what !== "a word of an organisation") && form.test(l)) { bad++; console.log(`${f}:${i + 1}: ${what}`); } });
 }

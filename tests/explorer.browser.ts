@@ -380,3 +380,9 @@ test("integrations: one click at ClickUp and GitHub, set up once; stopping there
   const left = await page.evaluate(() => document.documentElement.outerHTML + [...document.querySelectorAll("input")].map(i => i.value).join() + location.href + JSON.stringify([{ ...localStorage }, { ...sessionStorage }, (window as any).factory.desk.now])); for (const k of PLANTED) expect(left).not.toContain(k);
   await page.goto(`/?code=planted-code&state=sr-${"x".repeat(48)}`); await expect(page.getByRole("alert")).toContainText("did not begin here"); await expect(card("ClickUp")).toBeVisible(); await expect(page).toHaveURL(/\/\?view=connect$/);
 });
+
+test("the demo of the README: believable tickets, and every decision has its evidence", async ({ page }) => {
+  await page.goto("/?mode=demo"); await expect(page.getByText("SHOP-12")).toBeVisible(); await expect(page.getByText("No title")).toHaveCount(0);
+  await page.goto("/?mode=demo&org=o1&workflow=wf-SHOP-12-01"); await expect(page.getByText("it was seen working on staging")).toBeVisible();
+  await page.getByText(/^Decisions and evidence/).first().click(); await expect(page.getByText("Nobody opens the order or the invoice of somebody else on staging").first()).toBeVisible(); await expect(page.getByText(/without evidence/)).toHaveCount(0);
+});

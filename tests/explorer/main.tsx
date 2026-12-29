@@ -8,6 +8,7 @@ import { currentAgents, project } from "../../contracts/project.ts";
 import type { FactoryEvent, StoredEvent } from "../../contracts/events.ts";
 import { parallel } from "../../contracts/fixtures/parallel.ts";
 import sample from "../../contracts/fixtures/sample-events.json";
+import { demo } from "./demo.ts";
 
 import { answer as answerDesk, demo as desk } from "./desk.ts";
 import { land } from "../../apps/explorer/src/landing.ts";
@@ -18,7 +19,7 @@ const save = (e: FactoryEvent): StoredEvent => {
   const l = store.get(e.workflow) ?? []; const s = { ...e, cursor: l.length + 1, received_at: new Date().toISOString() };
   store.set(e.workflow, [...l, s]); return s;
 };
-(sample as FactoryEvent[]).forEach(save); parallel.forEach(save);
+if (mode === "demo") demo.forEach(save); else { (sample as FactoryEvent[]).forEach(save); parallel.forEach(save); }
 if (mode === "big") for (let i = 0; i < 1000; i++) save({ v: 1, id: `b${i}`, workflow: "wf-big", attempt: "a1", run: `r${1 + Math.floor(i / 200)}`, source: "claude", seq: i + 1, at: "2026-12-25T09:00:00Z",
   type: i % 2 ? "node.finished" : "node.started", node: `n${Math.floor(i / 2)}`, data: i % 2 ? { verdict: "passed" } : { role: `Step ${Math.floor(i / 2)}`, ...(i % 200 > 1 && { depends_on: [`n${Math.floor(i / 2) - 1}`] }) } });
 // As after loading older work: nobody assigned, no session, long titles, numbers of another system.
@@ -44,7 +45,7 @@ const row = (id: string): Summary => {
     activity: w.lastActivity, attempt: a?.ordinal ?? 0, run: w.runs.length, corrections: w.corrections, failures: w.nodes.some(n => n.status === "failed"), incomplete: w.incomplete.length > 0, environment: a?.profile,
     started_at: a?.started, ...(mode !== "old" && { added_at: DAYS[id]?.[0] ?? store.get(id)![0]!.at, finished_at: DAYS[id]?.[1] }), last_received: id === "wf-T-7-01" ? new Date(Date.now() - 6 * 60_000).toISOString() : w.lastReceived!, cursor: w.cursor, agents: currentAgents(w), ...(mode !== "old" && { kind: w.kind ?? KINDS[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 5] }) };
 };
-const rows = () => [...[...store.keys()].map(row), ...(mode === "days" ? [] : [{ ...row("wf-DEM-101-01"), workflow: hidden, ticket: "DEM-999", owner: "Someone Else", owner_id: "x" }])];
+const rows = () => [...[...store.keys()].map(row), ...(mode === "days" || mode === "demo" ? [] : [{ ...row("wf-DEM-101-01"), workflow: hidden, ticket: "DEM-999", owner: "Someone Else", owner_id: "x" }])];
 let list: ((r: Summary[]) => void) | undefined; let links: ((l: Link) => void)[] = []; let live: ((e: StoredEvent | null) => void) | undefined; let up = true, user: string | null = mode === "out" || mode === "email" ? null : "u1";
 let told: ((u: string | null) => void) | undefined;
 let power: Power | null = { on: true, may: true, moves: { Building: ["Hold", "Retry", "Cancel"], Reviewing: ["Hold", "Retry", "Cancel"], Queued: ["Hold", "Cancel"], "On hold": ["Resume", "Retry", "Cancel"], "Needs attention": ["Resume", "Retry", "Cancel"], "Production PR": ["Hold", "Cancel"] } };

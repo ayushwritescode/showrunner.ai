@@ -14,6 +14,7 @@
     "test:browser": "playwright test",
     "pack": "node scripts/pack.ts",
     "fixtures": "vite --config tests/explorer/vite.config.ts",
+    "demo": "vite --config tests/explorer/vite.config.ts --open /?mode=demo",
     "clean": "node scripts/clean.ts"
   },
   "dependencies": {
