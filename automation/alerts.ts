@@ -3,7 +3,7 @@
 import { redact, redactLong } from "../contracts/redact.ts";
 
 export interface Service { name: string; project?: string; /** who gets the tickets of its alarms */ person?: string; environment?: Alarm["environment"] }
-export interface Alarm { key: string; source: "datadog" | "cloudwatch"; monitor: string; title: string; service: string; project?: string; /** who gets its ticket */ owner?: string; environment: "production" | "staging" | "unknown"; recovered: boolean; version?: string; url?: string; text: string }
+export interface Alarm { key: string; source: "datadog" | "cloudwatch"; monitor: string; title: string; service: string; project?: string; /** who gets its ticket */ owner?: string; environment: "production" | "staging" | "unknown"; recovered: boolean; version?: string; url?: string; text: string; /** the whole message of the monitor, line by line, when it was sent along */ message?: string }
 /** One kind of alarm: the same error at the same place, whoever counts it. */
 export interface Group {
   key: string; kind: "group"; /** monitor, service and environment */ base: string; state: "waiting" | "settled"; count: number; since: string; at: string; quiet: boolean;
@@ -27,6 +27,8 @@ export function sameness(says: string): string {
   const text = says.toLowerCase().replace(/^(\[?p\d\]?\s*)?\[?(re-?)?(triggered|warn|alarm)\b( on \{[^}]*\})?[\]:\s]*/, "").split(/(\s|\/)/).map(w => (/\d/.test(w) && !/^[45]\d\d\W?$/.test(w) ? "#" : w)).join("").replace(/[^a-z0-9#/._-]+/g, "-").replace(/^-|-$/g, ""); if (!text) return "-";
   let h = 5381; for (const c of text) h = (h * 33 + c.charCodeAt(0)) >>> 0; return `${text.slice(0, 60)}~${h.toString(36)}`;
 }
+/** The message of a monitor as people read it: without whom it tells, and without what Datadog adds below its own first link. */
+const message = (v: unknown) => { const all = String(v ?? "").slice(0, 20_000).split(/\r?\n/), end = all.findIndex(x => /https:\/\/[a-z0-9.-]*datadoghq\.(com|eu)\//i.test(x)); return all.slice(0, end < 0 ? undefined : end).map(x => line(x.replace(/(^|\s)@[\w.+-]+(@[\w.-]+)?/g, "$1").replace(/%%%|\*\*/g, ""), 500)).filter(Boolean).slice(0, 12).join("\n"); };
 const line = (v: unknown, n: number) => redactLong(String(v ?? ""), n).replace(/\s+/g, " ").trim().slice(0, n);
 const environment = (v: unknown): Alarm["environment"] => (/^(prod|production|live)$/i.test(String(v)) ? "production" : /^(stage|staging|stg)$/i.test(String(v)) ? "staging" : "unknown");
 const parse = (v: unknown): any => { if (typeof v !== "string") return v; try { return JSON.parse(v); } catch { return null; } };
@@ -51,7 +53,7 @@ export function readAlarm(raw: unknown, services: Service[]): Alarm | { person: 
   }
   if (b.source === "datadog" && b.monitor) {
     const tags = Object.fromEntries(String(b.tags ?? "").split(",").map(t => t.trim()).filter(t => t.includes(":")).map(t => [t.slice(0, t.indexOf(":")), t.slice(t.indexOf(":") + 1)]));
-    return finish({ source: "datadog", monitor: line(b.monitor, 40), title: line(String(b.title ?? "").replace(/^(\[[^\]]*\]\s*)+/, ""), 160), service: line(tags.service, 80), recovered: /recover/i.test(String(b.transition)), ...(tags.version && { version: line(tags.version, 60) }), ...(link(b.url) && { url: link(b.url) }), text: line(b.text, 1000) }, tags.env);
+    return finish({ source: "datadog", monitor: line(b.monitor, 40), title: line(String(b.title ?? "").replace(/^(\[[^\]]*\]\s*)+/, ""), 160), service: line(tags.service, 80), recovered: /recover/i.test(String(b.transition)), ...(tags.version && { version: line(tags.version, 60) }), ...(link(b.url) && { url: link(b.url) }), text: line(b.text, 1000), ...(message(b.message) && { message: message(b.message) }) }, tags.env);
   }
   return null;
 }
@@ -73,6 +75,8 @@ export function join(a: Alarm, says: string, was: Group | null, closed: boolean,
 }
 /** The one line under the message. Nothing else is said there. */
 export const noted = (g: Group) => { const link = g.ticket ? ` Ticket: https://app.clickup.com/t/${g.ticket}` : ""; return g.count === 1 ? "Noted." : g.state === "waiting" ? `Noted. Seen ${g.count} times.` : `Noted. The same as before, seen ${g.count} times.${link}`; };
+/** The alarm as Showrunner writes it into the chat itself, with that line in it. */
+export const posted = (a: Alarm, g: Group) => [`${a.title} (${a.environment})`, a.message, a.url && `Open in Datadog: ${new URL(a.url).origin}/monitors/${encodeURIComponent(a.monitor)}`, noted(g)].filter(Boolean).join("\n");
 /** One ticket for all alarms with one cause. What only staging shows is ordinary work and no live fault: no incident and no bug. */
 export function ticketOf(groups: Group[], v: { title: string; what?: string; criteria?: string[] }) {
   const bad = groups.some(g => g.environment !== "staging"), one = (k: "project" | "owner") => { const all = [...new Set(groups.map(g => g[k]))]; return all.length === 1 ? all[0] : undefined; };

@@ -2,7 +2,7 @@
 import { field } from "../clickup.ts";
 const TEXT = ["Run", "Branch", "Session", "Staging request", "Production request", "Tested revision", "Blocker", "Returned because"], NUMBER = ["Attempt", "Corrections", "Cycle"];
 export class World {
-  tasks = new Map<string, any>(); fired: { url: string; text: string }[] = []; said: string[] = []; chat: { id: string; content: string; date: number }[] = []; replies: { to: string; text: string; key: string }[] = []; writes = 0; down = false; noStatus = false;
+  tasks = new Map<string, any>(); fired: { url: string; text: string }[] = []; said: string[] = []; chat: { id: string; content: string; date: number }[] = []; replies: { to: string; text: string; key: string }[] = []; posts: { text: string; key: string }[] = []; shut = false; writes = 0; down = false; noStatus = false;
   fire?: () => Response; onFire?: () => Promise<void>; other?: (url: URL, init?: RequestInit) => Promise<Response | undefined>;
   constructor(ticket: any, engineer: any) { this.add(ticket, "L1"); this.add(engineer, "L2"); }
   fields(set: Record<string, string>) { const t = { custom_fields: [{ name: "Command", type: "drop_down", type_config: { options: ["Ready", "Hold", "Retry", "Resume", "Cancel"].map((name, orderindex) => ({ id: `c${orderindex}`, name, orderindex })) } }] as any[] }; for (const [k, v] of Object.entries(set)) this.set(t, k, v); return t.custom_fields; }
@@ -19,6 +19,7 @@ export class World {
     if (/^\/list\/\w+$/.test(p) && m === "GET") return ok({ space: { id: "s1" } }); if (/^\/team\/\w+\/task$/.test(p)) return ok({ tasks: u.searchParams.get("space_ids[]") === "s1" ? [...this.tasks.values()].filter(t => t.list !== "L2" && t.status.type !== "closed").map(t => ({ ...t, list: { id: t.list } })) : [], last_page: true });
     if ((x = /^\/list\/(\w+)\/field$/.exec(p))) return ok({ fields: [{ id: "f-Project", name: "Project", type: "drop_down", type_config: { options: [{ id: "p0", name: "shop" }] } }] });
     if ((x = /^\/list\/(\w+)\/task$/.exec(p))) { const id = `new${this.tasks.size}`; this.add({ id, name: b.name, status: { status: b.status.toLowerCase() }, custom_fields: (b.custom_fields ?? []).map((f: any) => ({ name: f.id.replace(/^f-/, ""), type: "drop_down", type_config: { options: [{ id: f.value, name: "shop", orderindex: 0 }] }, value: 0 })), tags: (b.tags ?? []).map((name: string) => ({ name })), sent: b }, x[1]!); return ok({ id }); }
+    if (m === "POST" && /\/chat\/channels\/C2\/messages$/.test(p)) { if (this.shut) return ok({}, 403); this.posts.push({ text: b.content, key: new Headers(init?.headers).get("authorization") ?? "" }); return ok({ id: "p" }, 201); }
     if (/\/chat\/channels\/C2\/messages$/.test(p)) return ok({ data: this.chat }); const under = /\/chat\/messages\/(\w+)\/replies$/.exec(p); if (under) { this.replies.push({ to: under[1]!, text: b.content, key: new Headers(init?.headers).get("authorization") ?? "" }); return ok({ id: "r" }, 201); }
     if (/\/chat\/channels\/C1\/messages$/.test(p)) { this.said.push(b.content); return ok({}, 201); }
     const t = this.tasks.get(/^\/task\/([^/]+)/.exec(p)?.[1] ?? ""); if (!t) return ok({}, 404);

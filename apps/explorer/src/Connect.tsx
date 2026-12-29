@@ -180,8 +180,8 @@ function Aws({ act, busy, desk, now }: Part) {
 }
 /** An account of its own in ClickUp that answers under each alarm in the chat. */
 function Replies({ act, busy, desk, now }: Part) {
-  const bot = find(desk, "clickup-bot"), was = (desk.settings?.thread_channel ?? "").split(",").filter(Boolean), [form, setForm] = useState(false), [key, setKey] = useState(""), [seen, setSeen] = useState<DeskAnswer | null>(null), [on, setOn] = useState<string[]>([]), [word, setWord] = useState("");
-  const close = () => { setForm(false); setKey(""); setSeen(null); setWord(""); }, all = seen?.channels ?? [], look = async (k = "") => { const r = await act("bot.look", k ? { key: k } : {}); if (r?.channels) { setKey(k); setOn(was.filter(id => r.channels!.some(c => c.id === id))); setSeen(r); } };
+  const bot = find(desk, "clickup-bot"), was = (desk.settings?.thread_channel ?? "").split(",").filter(Boolean), [form, setForm] = useState(false), [key, setKey] = useState(""), [seen, setSeen] = useState<DeskAnswer | null>(null), [on, setOn] = useState<string[]>([]), [word, setWord] = useState(""), [staging, setStaging] = useState("");
+  const close = () => { setForm(false); setKey(""); setSeen(null); setWord(""); }, all = seen?.channels ?? [], look = async (k = "") => { const r = await act("bot.look", k ? { key: k } : {}); if (r?.channels) { setKey(k); setOn(was.filter(id => r.channels!.some(c => c.id === id))); setStaging(desk.settings?.staging_channel ?? ""); setSeen(r); } };
   // The chosen ones stand first, as they were when the list came, so that nothing jumps under the pointer.
   const shown = [...all.filter(c => was.includes(c.id)), ...all.filter(c => !was.includes(c.id))].filter(c => c.name.toLowerCase().includes(word.trim().toLowerCase()));
   return <Card mark={<Brand name="clickup" />} name="Replies in ClickUp" about="A bot answers under each alarm in the chat" ok={bot ? true : null} state={bot ? `${was.length} ${was.length === 1 ? "channel" : "channels"}` : "Not connected"}>
@@ -191,10 +191,11 @@ function Replies({ act, busy, desk, now }: Part) {
     {form && !seen && <form onSubmit={send(f => look(value(f, "key")))}>
       <Key label="Key of the bot account" hint={<>Sign in to ClickUp as the bot, then <Out to="https://app.clickup.com/settings/apps">Settings, Apps</Out>, API token.</>} />
       <p className="kit"><button className="main" disabled={!!busy}>{busy === "bot.look" ? "Trying it…" : "Next"}</button><button type="button" className="quiet" onClick={close}>Cancel</button></p></form>}
-    {seen && <form onSubmit={e => { e.preventDefault(); void act("bot.save", { ...(key && { key }), channels: on }).then(r => { if (r) close(); }); }}>
+    {seen && <form onSubmit={e => { e.preventDefault(); void act("bot.save", { ...(key && { key }), channels: on, staging: on.includes(staging) ? staging : "" }).then(r => { if (r) close(); }); }}>
       <p className="small">Replies will be written by <b>{seen.account}</b>.</p>
       <fieldset className="field"><legend>Channels where alarms arrive</legend>{all.length > 8 && <input type="search" aria-label="Find a channel" placeholder="Find a channel" value={word} onChange={e => setWord(e.target.value)} onKeyDown={e => { if (e.key === "Enter") e.preventDefault(); }} />}
         <div className="ticks">{shown.map(c => <label key={c.id} className="tick"><input type="checkbox" checked={on.includes(c.id)} onChange={e => setOn(e.target.checked ? [...on, c.id] : on.filter(x => x !== c.id))} />{c.name}</label>)}{!shown.length && <p className="soft small">{all.length ? "No channel has that name." : "The bot sees no channel. Add it to one in ClickUp first."}</p>}</div></fieldset>
+      <label className="field"><b>Write Datadog's staging alarms into</b><small>With the bot's key. Take the channel's email address out of the monitors, or they arrive twice</small><select value={on.includes(staging) ? staging : ""} onChange={e => setStaging(e.target.value)}><option value="">Not used</option>{all.filter(c => on.includes(c.id)).map(c => <option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
       <p className="kit"><button className="main" disabled={!!busy || !on.length}>{busy === "bot.save" ? "Saving…" : on.length ? `Use ${on.length} ${on.length === 1 ? "channel" : "channels"}` : "Choose a channel"}</button><button type="button" className="quiet" onClick={close}>Cancel</button></p></form>}
   </Card>;
 }

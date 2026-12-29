@@ -22,7 +22,7 @@
 - One session looks at new kinds of alarms. It gets their text and the titles of the open tickets, and a key that brings one answer within an hour and opens nothing else. A ticket that it names must be one it was shown. The text of an alarm can come from a stranger, so this session should have a scheduled task of its own without any repository ([Set-up](Set-up.md), part 6). While that has no key, an engineer's task does it, which can push to its repositories.
 - When a production request is declined, only the words of owners, members and collaborators go to the next session. In a private repository that is everybody who can write there.
 - More than 500 alarms that nobody has taken in yet, or 1000 kinds that wait for a look, are refused, so that their sender tries again later.
-- The bot that answers alarms has a key of its own. The service reads the chosen channels with it and writes replies there, and never uses the main key of ClickUp for this.
+- The bot that answers alarms has a key of its own. The service reads the chosen channels with it and writes replies there, and the staging alarms if a channel is chosen for them, and never uses the main key of ClickUp for this.
 - Keys that Showrunner makes itself are shown once. The database has only their fingerprint. A new one for the sessions leaves the one before valid for a day.
 - An "other key" reaches a session only if "Sessions may use it" was ticked. **A session that may use a key can also read it,** so allow only keys with few rights, for a test system.
 - Every change is written into a log that nobody can alter, with the person and the time.

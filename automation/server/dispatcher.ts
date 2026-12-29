@@ -2,7 +2,7 @@
 // written down together with the claim, and then sent, again and again until it has arrived. Only the start of a session is never repeated.
 import { checkpoint, declined, launched, machineOf, merged, news, plan, type Action, type Claim, type Engineer, type Project } from "../dispatch.ts";
 import { field, readEngineer, readTicket, unasked } from "../clickup.ts";
-import { join, messageOf, noted, readAlarm, sameness, wordsOf, type Group } from "../alerts.ts";
+import { join, messageOf, noted, posted, readAlarm, sameness, wordsOf, type Group } from "../alerts.ts";
 import { learn } from "../lessons.ts";
 import { ready, sha256 } from "../../telemetry/ingest/handler.ts";
 import type { FactoryEvent } from "../../contracts/events.ts";
@@ -20,12 +20,12 @@ export interface Deps {
   /** Says what became of an order from the dashboard. */
   pressed: (p: { id: number; refused?: string }) => Promise<unknown>;
   clickup: ClickUp; http: Fetch; now: () => number; log: (s: string) => void;
-  /** The account that answers in the thread of an alarm, and does nothing else. */
+  /** The account that answers in the thread of an alarm or writes the alarm itself, and does nothing else. */
   bot?: ClickUp;
   /** Address and key of the routine of one engineer in one environment. */
   routine: (route: string) => { url: string; key: string } | undefined;
 }
-type Out = { ticket: string; what: { do: "ticket"; order: Order } | { do: "comment" | "alert"; text: string } | ({ do: "press" } & Press) | { do: "reply"; message: string; text: string } };
+type Out = { ticket: string; what: { do: "ticket"; order: Order } | { do: "comment" | "alert"; text: string } | ({ do: "press" } & Press) | { do: "reply"; message: string; text: string } | { do: "post"; channel: string; text: string } };
 export const LEASE = 300, BUDGET = 60_000; // seconds; Supabase ends a function long before the turn does
 const NOBODY = "alarm", THREAD = "thread:";
 /** The messages of every channel where alarms arrive (their ids stand in one text, with commas). One that cannot be read does not silence the others. */
@@ -62,6 +62,10 @@ async function deliver(d: Deps, settings: any, ticket?: string) {
           const done = !d.bot || !w.message || await d.bot.reply(settings.workspace, w.message, w.text).then(() => true, e => { d.log(`No reply in the chat: ${(e as Error).message}`); return false; });
           if (!done && x.tries < 5) { stuck.add(x.ticket); await d.store("unsent", { id: x.id, error: "The chat did not take the reply" }); continue; }
         }
+        else if (w.do === "post") { // it is the alarm itself, so a person is told when it cannot be written; days later nobody needs it any more
+          const e: Error | null = d.bot ? await d.bot.say(settings.workspace, w.channel, w.text).then(() => null, e => e) : null; if (e && x.tries < 7) throw e;
+          if (e) await tellOnce(d, "post", `The bot cannot write alarms into the chat: ${e.message}`);
+        }
         else if (w.do === "ticket") { const missing = await d.clickup.write(x.ticket, w.order); if (missing.length) await tellOnce(d, `missing|${missing.join(",")}`, `ClickUp has no field or choice for: ${missing.join(", ")}. The rest was written`); }
         else if (w.do === "press") { // while it is switched off nothing is kept for later: nobody expects an old order weeks after
           const no = settings?.enabled ? await d.clickup.press(x.ticket, settings.delivery_list, w) : "The factory was switched off meanwhile"; await d.pressed({ id: w.id, ...(no && { refused: no }) });
@@ -95,12 +99,14 @@ async function alarms(d: Deps, holder: string, s: any) {
       // Its end does not say which error it was, so every kind of this monitor, service and environment is quiet.
       if (a.recovered) { const open: Group[] = (await d.store("groups", { base: a.key })).filter((g: Group) => !g.quiet); await save({ groups: open.map(g => ({ key: g.key, quiet: true })) }); continue; }
       const answered: string[] = (await d.store("seen", { key: "acknowledged" }))?.list ?? [];
-      const m = talks ? messageOf(a.key, at, chat ??= await heardIn(d, d.bot!, s.settings).catch(e => { d.log(`The chat cannot be read: ${(e as Error).message}`); return []; }), answered) : undefined;
+      // Its whole message came along: then it is written into the chat here, and there is no message of somebody else to wait for.
+      const own = d.bot && a.source === "datadog" && a.environment === "staging" && a.message ? s.settings.staging_channel : null;
+      const m = talks && !own ? messageOf(a.key, at, chat ??= await heardIn(d, d.bot!, s.settings).catch(e => { d.log(`The chat cannot be read: ${(e as Error).message}`); return []; }), answered) : undefined;
       // The message often comes some seconds after the alarm, and it says what the alarm itself leaves out. It is waited for, but not for long.
-      if (talks && !m && tries < 4) { await d.store("later", { id }); continue; }
-      const says = (m && wordsOf(m.text)) || a.text, was: Group | null = await d.store("seen", { key: `${a.key}|${sameness(says)}`.slice(0, 300) }), old = was?.ticket ? await d.clickup.task(was.ticket) : null;
+      if (talks && !own && !m && tries < 4) { await d.store("later", { id }); continue; }
+      const says = (m && wordsOf(m.text)) || (a.message ?? "").replace(/https?:\S+/gi, "").replace(/\s+/g, " ").trim().slice(0, 1000) || a.text, was: Group | null = await d.store("seen", { key: `${a.key}|${sameness(says)}`.slice(0, 300) }), old = was?.ticket ? await d.clickup.task(was.ticket) : null;
       const g = join(a, says, was, !!was?.ticket && (!old || old.archived === true || old.status?.type === "closed" || old.status?.type === "done"), now);
-      await save({ groups: [g], ...(m && { seen: { key: "acknowledged", list: [...answered, m.id].slice(-200) }, outbox: [{ ticket: THREAD + m.id, what: { do: "reply", message: m.id, text: noted(g) } }] }) });
+      await save({ groups: [g], ...(m && { seen: { key: "acknowledged", list: [...answered, m.id].slice(-200) }, outbox: [{ ticket: THREAD + m.id, what: { do: "reply", message: m.id, text: noted(g) } }] }), ...(own && { outbox: [{ ticket: `${THREAD}alarm-${id}`, what: { do: "post", channel: own, text: posted(a, g) } }] }) });
     } catch (e) { d.log(`An alarm waits: ${(e as Error).message}`); await d.store("later", { id }); }
   }
 }

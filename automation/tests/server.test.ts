@@ -203,6 +203,22 @@ test("the bot only notes each alarm under its message, reads there which error i
     const told = w.said.length; await raise("72"); for (let i = 0; i < 6; i++) await soon(); assert.equal(await count("inbox"), 0); assert.equal(await count("outbox"), 0); assert.equal(w.replies.length, 5); assert.equal(w.said.length, told); // no message ever comes: it counts all the same
   } finally { delete d.bot; await pool.query("update private.factory set thread_channel = null"); }
 });
+test("the bot writes staging's alarms into the chat itself when their whole message comes along, and everything else stays as it was", async () => {
+  await pool.query("update private.factory set thread_channel = 'C2', staging_channel = 'C2'"); d.bot = clickup("bot-key", w.http); w.tasks.delete("t0sample");
+  const message = (error: string) => `**Service:** shop-api (staging)\n**Error:** ${error}\n**Errors in last 15 min:** 3\n**Open in Datadog:** https://us5.datadoghq.com/monitors/81\n@ac.1.2.c-3.verysecret+1@chat.clickup.com\n@webhook-showrunner`, url = "https://us5.datadoghq.com/event/event?id=1", again = () => pool.query("update private.outbox set next_at = now()");
+  try {
+    await raise("81", { message: message("No column A, password=hunter2"), url }, "staging"); assert.equal(await count("inbox"), 0); assert.equal(await count("outbox"), 0); assert.equal(w.replies.length, 0); // at once: there is nobody else's message to wait for
+    assert.deepEqual(w.posts, [{ key: "bot-key", text: "Errors 81 (staging)\nService: shop-api (staging)\nError: No column A, password=[removed]\nErrors in last 15 min: 3\nOpen in Datadog: https://us5.datadoghq.com/monitors/81\nNoted." }]);
+    await raise("81", { message: message("No column A, password=hunter2"), url }, "staging"); await raise("81", { message: message("Another error"), url }, "staging"); assert.match(w.posts[1]!.text, /\nNoted\. Seen 2 times\.$/); assert.match(w.posts[2]!.text, /Another error[^]*\nNoted\.$/);
+    assert.equal((await kinds()).length, 2); assert.doesNotMatch(JSON.stringify([await kinds(), w.posts]), /verysecret|hunter2|webhook-/);
+    await raise("81", { message: message("Another error"), transition: "Recovered" }, "staging"); assert.equal(w.posts.length, 3);
+    // Production, and an alarm without its message, still wait for the message in the chat.
+    await raise("82", { message: message("Live") }); await raise("83", {}, "staging"); assert.equal(w.posts.length, 3); assert.equal(await count("inbox"), 2); await pool.query("delete from private.inbox");
+    // The chat refuses: it is tried again, and then a person is told once.
+    w.shut = true; const told = w.said.length; await raise("84", { message: message("Shut") }, "staging"); assert.equal(await count("outbox"), 1); w.shut = false; await again(); await wake(d); assert.equal(w.posts.length, 4); assert.equal(w.said.length, told);
+    w.shut = true; await raise("85", { message: message("Shut") }, "staging"); for (let i = 0; i < 9; i++) { await again(); await wake(d); } assert.equal(await count("outbox"), 0); assert.equal(w.said.length, told + 1); assert.match(w.said.at(-1)!, /cannot write alarms into the chat/);
+  } finally { w.shut = false; delete d.bot; logs.length = 0; await pool.query("update private.factory set thread_channel = null, staging_channel = null"); }
+});
 test("what waits in triage shows on the dashboard, also after its project was changed, and leaves it with its first team or when it is closed", async () => {
   w.tasks.delete("t0sample"); const alarm = (monitor: string, env: string) => send("POST", "/alarm", KEY.alarm, { source: "datadog", monitor, transition: "Triggered", title: `Errors ${monitor}`, tags: `service:shop-api,env:${env}` });
   await alarm("51", "prod"); await alarm("52", "staging"); await later(); await looked(l => l.map((a: any) => ({ alarms: [a.id], do: "ticket", title: a.alarm }))); await wake(d); assert.deepEqual(logs, []); assert.equal(w.fired.length, 1);

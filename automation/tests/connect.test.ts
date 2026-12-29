@@ -176,6 +176,8 @@ test("the bot that answers alarms has a key of its own, tried before it is kept,
   // Other channels later, without giving the key again: the same key stays.
   assert.deepEqual((await good({ do: "bot.look" })).channels, CHANNELS); assert.equal((await good({ do: "bot.save", channels: ["C1", "C2", "C1"] })).now.settings.thread_channel, "C1,C2"); assert.equal((await as("select factory_keys() r", []))["clickup-bot:"], OTHER);
   assert.deepEqual((await good({ do: "look" })).now.subscriptions.map((x: any) => [x.source, x.name]), [["chat", "alarms"], ["chat", "alarms staging"]]);
+  // The channel for staging's alarms is one of them. It stays when it is not named, and goes with its channel.
+  const kept = async (b: object) => (await good({ do: "bot.save", ...b })).now.settings.staging_channel; assert.equal((await go("ann", { do: "bot.save", channels: ["C1"], staging: "C2" })).status, 400); assert.equal(await kept({ channels: ["C1", "C2"], staging: "C2" }), "C2"); assert.equal(await kept({ channels: ["C1", "C2"] }), "C2"); assert.equal(await kept({ channels: ["C1"] }), null); assert.equal(await kept({ channels: ["C1", "C2"], staging: "" }), null);
   assert.deepEqual((await go("ann", { do: "drop", kind: "nothing" })).status, 400); assert.equal((await good({ do: "drop", kind: "clickup-bot" })).now.connections.some((c: any) => c.kind === "clickup-bot"), false); assert.ok((await as("select factory_keys() r", []))["clickup:"]); assert.ok(!said.join().includes(OTHER));
 });
 test("settings come from a file of the organisation, without a key and without trust", async () => {

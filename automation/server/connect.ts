@@ -71,7 +71,7 @@ const services = (v: unknown, known: string[]) => { need(Array.isArray(v) && v.l
 
 // Only Datadog's own addresses, so that nobody can send these keys elsewhere.
 const SITES = ["datadoghq.com", "us3.datadoghq.com", "us5.datadoghq.com", "datadoghq.eu", "ap1.datadoghq.com", "ap2.datadoghq.com", "uk1.datadoghq.com", "ddog-gov.com", "us2.ddog-gov.com"], HOOK = "showrunner", MENTION = /\n?@webhook-showrunner(?![\w-])/;
-const PAYLOAD = '{"source":"datadog","monitor":"$ALERT_ID","transition":"$ALERT_TRANSITION","title":"$EVENT_TITLE","tags":"$TAGS","url":"$LINK","text":"$ALERT_STATUS"}';
+const PAYLOAD = '{"source":"datadog","monitor":"$ALERT_ID","transition":"$ALERT_TRANSITION","title":"$EVENT_TITLE","tags":"$TAGS","url":"$LINK","text":"$ALERT_STATUS","message":"$TEXT_ONLY_MSG"}';
 const datadog = (d: Desk, b: any) => { const site = text(b.site), api = secret(b.api, "Datadog's API key"), app = secret(b.app, "Datadog's application key"); need(SITES.includes(site), "Choose the site of your Datadog");
   return async (method: string, path: string, body?: object, none = false): Promise<any> => {
     const r = await d.http(`https://api.${site}/api/v1${path}`, { method, redirect: "error", signal: AbortSignal.timeout(20_000), headers: { "DD-API-KEY": api, "DD-APPLICATION-KEY": app, "content-type": "application/json" }, ...(body && { body: JSON.stringify(body) }) });
@@ -134,13 +134,13 @@ const STEPS: Record<string, (t: Turn) => Promise<object>> = {
     const problem = await answers(fieldless(c, s.delivery_list));
     await save("Chose the lists in ClickUp", { settings: s, keys: [await answers(notice(c, d, s.workspace, s.delivery_list))], problems: [{ kind: "clickup", problem }] }); return {};
   },
-  // The bot's key writes replies and nothing else. First the channels that it sees, then the choice. Without a new key, the one that is kept is used.
+  // The bot's key writes replies, and staging's alarms if a channel is chosen for them. First the channels that it sees, then the choice. Without a new key, the one that is kept is used.
   "bot.look": async ({ d, b, now }) => { need(now.settings?.workspace, "Connect ClickUp first"); const c = clickup(botKey(d, b), d.http), account = await answers(c.call("GET", "/user")); return { account: text(account.user?.username, 80), channels: await answers(channels(c, now.settings.workspace)) }; },
   "bot.save": async ({ d, b, now, save }) => {
-    const value = botKey(d, b), list = Array.isArray(b.channels) ? [...new Set((b.channels as unknown[]).map(x => text(x)))] : []; need(now.settings?.workspace && list.length > 0 && list.every(x => /^[A-Za-z0-9_-]{1,60}$/.test(x)), "Choose at least one channel where alarms arrive"); need(list.length <= 20, "Choose at most 20 channels");
+    const value = botKey(d, b), list = Array.isArray(b.channels) ? [...new Set((b.channels as unknown[]).map(x => text(x)))] : []; need(now.settings?.workspace && list.length > 0 && list.every(x => /^[A-Za-z0-9_-]{1,60}$/.test(x)), "Choose at least one channel where alarms arrive"); need(list.length <= 20, "Choose at most 20 channels"); const was = String(now.settings.staging_channel ?? ""), staging = b.staging === undefined ? (list.includes(was) ? was : "") : text(b.staging); need(!staging || list.includes(staging), "The channel for staging's alarms must be one of the chosen channels");
     const c = clickup(value, d.http), shut: string[] = []; await answers(Promise.all(list.map(x => c.messages(now.settings.workspace, x).catch(e => { if (!(e instanceof Refused) || e.status === 401 || e.status === 429 || e.status >= 500) throw e; shut.push(x); }))));
     const names = await channels(c, now.settings.workspace).catch(() => []); if (shut.length) throw new Say(`The bot cannot read ${shut.map(x => names.find(n => n.id === x)?.name ?? x).join(", ")}. Add it to that channel in ClickUp first`);
-    await save(b.key ? "Connected the bot that answers alarms" : "Changed the channels of the bot that answers alarms", { keys: b.key ? [{ kind: "clickup-bot", value }] : [], settings: { thread_channel: list.join(",") }, subscriptions: { chat: list.map(x => ({ ref: x, name: names.find(n => n.id === x)?.name ?? x })) } }); return {};
+    await save(b.key ? "Connected the bot that answers alarms" : "Changed the channels of the bot that answers alarms", { keys: b.key ? [{ kind: "clickup-bot", value }] : [], settings: { thread_channel: list.join(","), staging_channel: staging }, subscriptions: { chat: list.map(x => ({ ref: x, name: names.find(n => n.id === x)?.name ?? x })) } }); return {};
   },
   "clickup.check": async ({ d, now, save }) => {
     need(d.keys["clickup:"], "Give ClickUp's key first"); let problem: string | null = null; try { const c = clickup(d.keys["clickup:"]!, d.http); await answers(c.call("GET", "/user")); if (now.settings?.delivery_list) problem = await answers(fieldless(c, now.settings.delivery_list)); } catch (e) { if (!(e instanceof Say)) throw e; problem = e.message; }

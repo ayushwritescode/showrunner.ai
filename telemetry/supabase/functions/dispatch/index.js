@@ -793,7 +793,7 @@ function clickup(token, http2, at = "https://api.clickup.com") {
     },
     /** The newest messages of a channel, newest first. */
     messages: async (workspace, channel) => ((await call2("GET", `/workspaces/${encodeURIComponent(workspace)}/chat/channels/${encodeURIComponent(channel)}/messages?limit=100&content_format=text%2Fplain`, void 0, "v3")).data ?? []).map((m) => ({ id: String(m.id), text: String(m.content ?? ""), at: Number(m.date) })),
-    reply: (workspace, message, text3) => call2("POST", `/workspaces/${encodeURIComponent(workspace)}/chat/messages/${encodeURIComponent(message)}/replies`, { type: "message", content: text3, content_format: "text/plain" }, "v3"),
+    reply: (workspace, message2, text3) => call2("POST", `/workspaces/${encodeURIComponent(workspace)}/chat/messages/${encodeURIComponent(message2)}/replies`, { type: "message", content: text3, content_format: "text/plain" }, "v3"),
     create: async (listId, t) => {
       const known2 = (await call2("GET", `/list/${encodeURIComponent(listId)}/field`)).fields;
       const custom_fields = Object.entries(t.fields).flatMap(([name, v]) => {
@@ -948,7 +948,7 @@ var services = (v, known2) => {
 var SITES = ["datadoghq.com", "us3.datadoghq.com", "us5.datadoghq.com", "datadoghq.eu", "ap1.datadoghq.com", "ap2.datadoghq.com", "uk1.datadoghq.com", "ddog-gov.com", "us2.ddog-gov.com"];
 var HOOK = "showrunner";
 var MENTION = /\n?@webhook-showrunner(?![\w-])/;
-var PAYLOAD = '{"source":"datadog","monitor":"$ALERT_ID","transition":"$ALERT_TRANSITION","title":"$EVENT_TITLE","tags":"$TAGS","url":"$LINK","text":"$ALERT_STATUS"}';
+var PAYLOAD = '{"source":"datadog","monitor":"$ALERT_ID","transition":"$ALERT_TRANSITION","title":"$EVENT_TITLE","tags":"$TAGS","url":"$LINK","text":"$ALERT_STATUS","message":"$TEXT_ONLY_MSG"}';
 var datadog = (d, b) => {
   const site = text2(b.site), api = secret(b.api, "Datadog's API key"), app2 = secret(b.app, "Datadog's application key");
   need(SITES.includes(site), "Choose the site of your Datadog");
@@ -1093,7 +1093,7 @@ var STEPS = {
     await save("Chose the lists in ClickUp", { settings: s, keys: [await answers(notice(c, d, s.workspace, s.delivery_list))], problems: [{ kind: "clickup", problem: problem2 }] });
     return {};
   },
-  // The bot's key writes replies and nothing else. First the channels that it sees, then the choice. Without a new key, the one that is kept is used.
+  // The bot's key writes replies, and staging's alarms if a channel is chosen for them. First the channels that it sees, then the choice. Without a new key, the one that is kept is used.
   "bot.look": async ({ d, b, now }) => {
     need(now.settings?.workspace, "Connect ClickUp first");
     const c = clickup(botKey(d, b), d.http), account = await answers(c.call("GET", "/user"));
@@ -1103,6 +1103,8 @@ var STEPS = {
     const value = botKey(d, b), list2 = Array.isArray(b.channels) ? [...new Set(b.channels.map((x) => text2(x)))] : [];
     need(now.settings?.workspace && list2.length > 0 && list2.every((x) => /^[A-Za-z0-9_-]{1,60}$/.test(x)), "Choose at least one channel where alarms arrive");
     need(list2.length <= 20, "Choose at most 20 channels");
+    const was = String(now.settings.staging_channel ?? ""), staging = b.staging === void 0 ? list2.includes(was) ? was : "" : text2(b.staging);
+    need(!staging || list2.includes(staging), "The channel for staging's alarms must be one of the chosen channels");
     const c = clickup(value, d.http), shut = [];
     await answers(Promise.all(list2.map((x) => c.messages(now.settings.workspace, x).catch((e) => {
       if (!(e instanceof Refused) || e.status === 401 || e.status === 429 || e.status >= 500) throw e;
@@ -1110,7 +1112,7 @@ var STEPS = {
     }))));
     const names = await channels(c, now.settings.workspace).catch(() => []);
     if (shut.length) throw new Say(`The bot cannot read ${shut.map((x) => names.find((n) => n.id === x)?.name ?? x).join(", ")}. Add it to that channel in ClickUp first`);
-    await save(b.key ? "Connected the bot that answers alarms" : "Changed the channels of the bot that answers alarms", { keys: b.key ? [{ kind: "clickup-bot", value }] : [], settings: { thread_channel: list2.join(",") }, subscriptions: { chat: list2.map((x) => ({ ref: x, name: names.find((n) => n.id === x)?.name ?? x })) } });
+    await save(b.key ? "Connected the bot that answers alarms" : "Changed the channels of the bot that answers alarms", { keys: b.key ? [{ kind: "clickup-bot", value }] : [], settings: { thread_channel: list2.join(","), staging_channel: staging }, subscriptions: { chat: list2.map((x) => ({ ref: x, name: names.find((n) => n.id === x)?.name ?? x })) } });
     return {};
   },
   "clickup.check": async ({ d, now, save }) => {
@@ -1401,6 +1403,10 @@ function sameness(says) {
   for (const c of text3) h = h * 33 + c.charCodeAt(0) >>> 0;
   return `${text3.slice(0, 60)}~${h.toString(36)}`;
 }
+var message = (v) => {
+  const all = String(v ?? "").slice(0, 2e4).split(/\r?\n/), end = all.findIndex((x) => /https:\/\/[a-z0-9.-]*datadoghq\.(com|eu)\//i.test(x));
+  return all.slice(0, end < 0 ? void 0 : end).map((x) => line(x.replace(/(^|\s)@[\w.+-]+(@[\w.-]+)?/g, "$1").replace(/%%%|\*\*/g, ""), 500)).filter(Boolean).slice(0, 12).join("\n");
+};
 var line = (v, n) => redactLong(String(v ?? ""), n).replace(/\s+/g, " ").trim().slice(0, n);
 var environment = (v) => /^(prod|production|live)$/i.test(String(v)) ? "production" : /^(stage|staging|stg)$/i.test(String(v)) ? "staging" : "unknown";
 var parse = (v) => {
@@ -1436,7 +1442,7 @@ function readAlarm(raw, services2) {
   }
   if (b.source === "datadog" && b.monitor) {
     const tags = Object.fromEntries(String(b.tags ?? "").split(",").map((t) => t.trim()).filter((t) => t.includes(":")).map((t) => [t.slice(0, t.indexOf(":")), t.slice(t.indexOf(":") + 1)]));
-    return finish({ source: "datadog", monitor: line(b.monitor, 40), title: line(String(b.title ?? "").replace(/^(\[[^\]]*\]\s*)+/, ""), 160), service: line(tags.service, 80), recovered: /recover/i.test(String(b.transition)), ...tags.version && { version: line(tags.version, 60) }, ...link(b.url) && { url: link(b.url) }, text: line(b.text, 1e3) }, tags.env);
+    return finish({ source: "datadog", monitor: line(b.monitor, 40), title: line(String(b.title ?? "").replace(/^(\[[^\]]*\]\s*)+/, ""), 160), service: line(tags.service, 80), recovered: /recover/i.test(String(b.transition)), ...tags.version && { version: line(tags.version, 60) }, ...link(b.url) && { url: link(b.url) }, text: line(b.text, 1e3), ...message(b.message) && { message: message(b.message) } }, tags.env);
   }
   return null;
 }
@@ -1458,6 +1464,7 @@ var noted = (g) => {
   const link2 = g.ticket ? ` Ticket: https://app.clickup.com/t/${g.ticket}` : "";
   return g.count === 1 ? "Noted." : g.state === "waiting" ? `Noted. Seen ${g.count} times.` : `Noted. The same as before, seen ${g.count} times.${link2}`;
 };
+var posted = (a, g) => [`${a.title} (${a.environment})`, a.message, a.url && `Open in Datadog: ${new URL(a.url).origin}/monitors/${encodeURIComponent(a.monitor)}`, noted(g)].filter(Boolean).join("\n");
 function ticketOf(groups, v) {
   const bad = groups.some((g) => g.environment !== "staging"), one = (k) => {
     const all = [...new Set(groups.map((g) => g[k]))];
@@ -1619,6 +1626,10 @@ async function deliver(d, settings, ticket) {
             await d.store("unsent", { id: x.id, error: "The chat did not take the reply" });
             continue;
           }
+        } else if (w.do === "post") {
+          const e = d.bot ? await d.bot.say(settings.workspace, w.channel, w.text).then(() => null, (e2) => e2) : null;
+          if (e && x.tries < 7) throw e;
+          if (e) await tellOnce(d, "post", `The bot cannot write alarms into the chat: ${e.message}`);
         } else if (w.do === "ticket") {
           const missing = await d.clickup.write(x.ticket, w.order);
           if (missing.length) await tellOnce(d, `missing|${missing.join(",")}`, `ClickUp has no field or choice for: ${missing.join(", ")}. The rest was written`);
@@ -1667,17 +1678,18 @@ async function alarms(d, holder, s) {
         continue;
       }
       const answered = (await d.store("seen", { key: "acknowledged" }))?.list ?? [];
-      const m = talks ? messageOf(a.key, at, chat ??= await heardIn(d, d.bot, s.settings).catch((e) => {
+      const own = d.bot && a.source === "datadog" && a.environment === "staging" && a.message ? s.settings.staging_channel : null;
+      const m = talks && !own ? messageOf(a.key, at, chat ??= await heardIn(d, d.bot, s.settings).catch((e) => {
         d.log(`The chat cannot be read: ${e.message}`);
         return [];
       }), answered) : void 0;
-      if (talks && !m && tries < 4) {
+      if (talks && !own && !m && tries < 4) {
         await d.store("later", { id: id2 });
         continue;
       }
-      const says = m && wordsOf(m.text) || a.text, was = await d.store("seen", { key: `${a.key}|${sameness(says)}`.slice(0, 300) }), old = was?.ticket ? await d.clickup.task(was.ticket) : null;
+      const says = m && wordsOf(m.text) || (a.message ?? "").replace(/https?:\S+/gi, "").replace(/\s+/g, " ").trim().slice(0, 1e3) || a.text, was = await d.store("seen", { key: `${a.key}|${sameness(says)}`.slice(0, 300) }), old = was?.ticket ? await d.clickup.task(was.ticket) : null;
       const g = join(a, says, was, !!was?.ticket && (!old || old.archived === true || old.status?.type === "closed" || old.status?.type === "done"), now);
-      await save({ groups: [g], ...m && { seen: { key: "acknowledged", list: [...answered, m.id].slice(-200) }, outbox: [{ ticket: THREAD + m.id, what: { do: "reply", message: m.id, text: noted(g) } }] } });
+      await save({ groups: [g], ...m && { seen: { key: "acknowledged", list: [...answered, m.id].slice(-200) }, outbox: [{ ticket: THREAD + m.id, what: { do: "reply", message: m.id, text: noted(g) } }] }, ...own && { outbox: [{ ticket: `${THREAD}alarm-${id2}`, what: { do: "post", channel: own, text: posted(a, g) } }] } });
     } catch (e) {
       d.log(`An alarm waits: ${e.message}`);
       await d.store("later", { id: id2 });
