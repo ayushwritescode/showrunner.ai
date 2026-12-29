@@ -24,6 +24,7 @@ AI agents build a ticket, other agents who did not build it try the running app,
 - [Try the demo](#try-the-demo)
 - [Showrunner local: a plugin for one developer](#showrunner-local-a-plugin-for-one-developer)
 - [Showrunner cloud: for a whole team](#showrunner-cloud-for-a-whole-team)
+- [Integrations](#integrations)
 - [How it works](#how-it-works)
 - [How it learns](#how-it-learns)
 - [Security](#security)
@@ -51,7 +52,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | What it is | A plugin for Claude Code and Codex | A dashboard and a server that you host yourself |
 | Starts | When you ask for it | By itself, when a ticket is queued in ClickUp |
 | Ends with | A checked branch and the text for the pull request | The change tested on staging and an open production request |
-| Needs | Git, Node 20 and your agent | Claude with cloud sessions, ClickUp, GitHub, Supabase |
+| Needs | Git, Node 20 and your agent | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Learns from earlier tickets | No | Yes, inside each project |
 | Ready in | Two commands | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
@@ -78,7 +79,7 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 
 ## Showrunner local: a plugin for one developer
 
-It needs Git, Node 20 or newer, and Claude Code or Codex.
+It needs Git, Node 20 or newer, and Claude Code or Codex. Other agents are in development.
 
 ### Install
 **Claude Code**, inside a session:
@@ -134,7 +135,7 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 You put a ticket into a list in ClickUp. Showrunner gives it to an engineer with free capacity and starts one Claude cloud session, which builds, reviews and tests it, brings it to staging, tests it there and opens the production request. The dashboard shows what happens and why.
 
 ### Before you use it
-- **You need** your own Claude account with cloud sessions, ClickUp, GitHub and Supabase. Every session counts against the limits or the bill of the engineer's Claude account.
+- **You need** your own Claude account with cloud sessions, ClickUp, GitHub and Supabase. [Other providers](#integrations) are in development. Every session counts against the limits or the bill of the engineer's Claude account.
 - **Agents push and merge to your staging branch by themselves.** They never release to production: a person merges that request. Try it first with an app where a mistake on staging does no harm.
 - **It starts sessions through an interface of Claude that is still experimental** and may change or end. Then Showrunner has to be changed too.
 - It is young, comes without any warranty, and is made for one organisation for each installation. Read [Security](docs/Security.md) first.
@@ -173,6 +174,20 @@ This repository holds the product and nothing about whoever uses it. What belong
 | Lists, repositories, environments, people | Its own database, changed on the page **Integrations**; can be saved as a file without keys |
 | Keys | The encrypted vault of its database. They go in on that page and never come out to a person |
 | Tools, test set-ups, house rules, roles and skills | Its own shared repository, folder `factory` |
+
+## Integrations
+| For | Works today | Other providers |
+|---|---|---|
+| Tickets | ClickUp. The local plugin takes a ticket as plain text from anywhere | In development |
+| Code and production requests | GitHub. The local plugin works in any Git repository | In development |
+| Agents, cloud | Claude cloud sessions | In development |
+| Agents, local | Claude Code, and Codex in a first version | In development |
+| Alarms | Datadog and AWS CloudWatch | In development |
+| Replies under alarms | ClickUp chat | In development |
+| Database and server | Supabase, in your own project | In development |
+| The page | Any web host, or your own AWS account | Not needed |
+
+"In development" means that it cannot be used yet, and there is no date for it. Which one do you need? Say so in an [issue](https://github.com/ayushwritescode/showrunner.ai/issues).
 
 ## How it works
 
@@ -285,7 +300,7 @@ Showrunner is young and comes without any warranty. Names, commands and the data
 
 **What does it cost?** The software is free. The agents use your own Claude or Codex account, and several reviewers for each ticket use more than one agent would.
 
-**Must it be ClickUp?** For the cloud version yes, today. The plugin takes a ticket as plain text from anywhere.
+**Must it be ClickUp, GitHub and Claude?** For the cloud version yes, today. [Other providers](#integrations) are in development. The plugin takes a ticket as plain text from anywhere.
 
 **Can an agent release to production?** It is told not to, and the guard refuses it. That is no lock: a push with an engineer's own sign-in stays possible, unless GitHub protects the branch, which its free plan does not do for private repositories. More in [Security](docs/Security.md).
 
