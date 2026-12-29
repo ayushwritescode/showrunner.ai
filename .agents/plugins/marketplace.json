@@ -1,0 +1,11 @@
+{
+  "name": "showrunner",
+  "plugins": [
+    {
+      "name": "showrunner",
+      "source": { "source": "local", "path": "./plugins/showrunner" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
+    }
+  ]
+}
