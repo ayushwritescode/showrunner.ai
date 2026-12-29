@@ -2,7 +2,11 @@
 // so a file counts only when it reports its total and every test in it passed.
 import { spawn } from "node:child_process";
 import { globSync } from "node:fs";
-const wanted = process.argv.slice(2), files = globSync("{contracts,telemetry,automation,scripts}/tests/*.test.ts").filter(f => !wanted.length || wanted.some(w => f.includes(w)));
+import { basename } from "node:path";
+const wanted = process.argv.slice(2), every = globSync("{contracts,telemetry,automation,scripts}/tests/*.test.ts"), files = every.filter(f => !wanted.length || wanted.some(w => f.includes(w)));
+// Words that match nothing would end as "FAILED: 1 of 0 files", which says nothing: say what is wrong and what one could give.
+const names = every.map(f => basename(f, ".test.ts")).join(", ");
+if (!files.length) console.log(wanted.length ? `No test file matches ${wanted.map(w => `"${w}"`).join(", ")}. Names you can give: ${names}` : "No test file found.");
 let bad = files.length ? 0 : 1, all = 0;
 const one = (f: string) => new Promise<void>(done => {
   const p = spawn(process.execPath, ["--test-reporter=tap", f], { timeout: 240_000 }); let out = "";
@@ -14,4 +18,4 @@ const one = (f: string) => new Promise<void>(done => {
   });
 });
 const queue = [...files]; await Promise.all(Array.from({ length: 4 }, async () => { for (let f; (f = queue.shift()); ) await one(f); }));
-console.log(bad ? `FAILED: ${bad} of ${files.length} files` : `All ${all} tests passed`); process.exitCode = bad ? 1 : 0;
+if (files.length) console.log(bad ? `FAILED: ${bad} of ${files.length} files` : `All ${all} tests passed`); process.exitCode = bad ? 1 : 0;

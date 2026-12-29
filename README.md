@@ -336,6 +336,7 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 | Local as a plugin | A whole ticket and the guard, on Windows |
 | Only the reviewers, in Claude Code | A real review on Windows, of a small example app with a planted gap. They found it |
 | Codex and Antigravity | To be built |
+| Local on a larger project | New. One small bug in Showrunner's own code was repaired with it and taken over; not seen yet on a project with several services |
 | Local on Linux | New. One whole ticket seen in a cloud machine: with a settings file, and with its agent ended by force |
 | Local on macOS | Not tried yet |
 
