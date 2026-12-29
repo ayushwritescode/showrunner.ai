@@ -8,7 +8,7 @@ import { cycle, part, picture, runOf, statusText, type Box, type Level, type Lin
 import { Canvas, COLOR, ICON } from "./Canvas.tsx";
 import { Inspector, type Jump } from "./Inspector.tsx";
 import { Notice, useNow } from "./App.tsx";
-import { WhyRun } from "./Peek.tsx";
+import { noRuns, WhyRun } from "./Peek.tsx";
 import { Avatar, isStale, Journey, Long, NOBODY, Pill, Project, Queue } from "./Parts.tsx";
 import { proven, standing } from "./standing.ts";
 import { Ask, Decisions, decisions } from "./Decisions.tsx";
@@ -86,7 +86,7 @@ export function Explorer({ source, names, own, row, steer, place, go, back }: Pr
     <Journey s={s} sure={sure} />
     <section className={`stand ${s.stage}`} aria-label="Where it stands"><Pill s={s} /><div><b>{s.now}</b>{w.reason && <p><Long text={w.reason} /></p>}<Ask w={w} /></div>{s.next && <p className="next"><small>Next</small>{s.next}</p>}{row && <Orders r={row} steer={steer} now={now} />}</section>
     <div className="parts" role="group" aria-label="Parts of this ticket">{([["work", "Workflow"], ["decisions", `Decisions and evidence (${decided})`], ["history", "History"]] as [Tab, string][]).map(([k, n]) => <button key={k} aria-pressed={tab === k} onClick={() => setTab(k)}>{n}</button>)}</div>
-    {tab === "decisions" ? <Decisions w={w} open={open} /> : tab === "history" ? <Story w={w} events={seen} open={open} moment={n => { setTab("work"); still(n); }} /> : !w.runs.length ? <section className="card nothing"><Icon name="teams" /><div><h2>No agent has worked on this here yet</h2><p>As soon as a team starts, its agents, their messages and every round appear in this place.</p></div></section> : <>
+    {tab === "decisions" ? <Decisions w={w} open={open} /> : tab === "history" ? <Story w={w} events={seen} open={open} moment={n => { setTab("work"); still(n); }} /> : !w.runs.length ? <section className="card nothing"><Icon name="teams" /><div><h2>{noRuns(w.state)[0]}</h2><p>{noRuns(w.state)[1]}.</p></div></section> : <>
     {cycles.length > 1 && <nav className="runs" aria-label="Runs"><ol>{cycles.map(a => { const steps = w.runs.filter(r => r.attempt === a.id), last = steps.at(-1)!, again = steps.filter(r => r.purpose === "correction").length, on = a.id === inside; return <li key={a.id} ref={on ? inView : undefined}><button className={on ? "on" : ""} aria-current={on ? "true" : undefined} onClick={() => jump.run(last.key)}>
       <b>{cycle(a.id)}</b><small>{[last.status === "running" ? "▶ Running" : a.requested ? "✓ Production request opened" : a.ended && a.stopped ? "■ Stopped before it was finished" : last.status === "stopped" ? "■ No end reported" : last.returned ? "↩ Returned" : "Ended", again > 0 && `${again} ${again === 1 ? "correction" : "corrections"}`].filter(Boolean).join(" · ")}</small></button></li>; })}</ol></nav>}
     <div className="work">

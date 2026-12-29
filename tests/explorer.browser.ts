@@ -209,7 +209,7 @@ test("loaded older work: a readable list, a board, and a ticket without a sessio
     await page.goto("/?mode=import&view=board"); await expect(page.getByRole("region", { name: /^Production request, 11$/ }).locator("li")).toHaveCount(11);
     expect(await page.locator(".page").evaluate(e => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0); await page.screenshot({ path: `test-results/board-${width}.png` });
     await page.goto("/?mode=import&org=o1&workflow=import-p1-101"); await expect(page.getByRole("list", { name: "From ticket to production" }).locator("[aria-current]")).toContainText("Production request");
-    await expect(page.getByText("No agent has worked on this here yet")).toBeVisible(); await page.screenshot({ path: `test-results/ticket-${width}.png` });
+    await expect(page.getByText("No runs were recorded for this ticket")).toBeVisible(); await page.screenshot({ path: `test-results/ticket-${width}.png` });
   }
   // The arrow of an Integrations row belongs to that row alone, not to every line of text.
   await page.setViewportSize({ width: 1440, height: 900 }); await page.goto("/?mode=import&look=o1%2Fimport-p1-101"); await expect(page.locator(".peek header .line").first()).toBeVisible();

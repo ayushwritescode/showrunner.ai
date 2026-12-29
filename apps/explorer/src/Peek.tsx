@@ -13,6 +13,9 @@ import { cycle, picture } from "./view.ts";
 import { runEnd, whyRun } from "./sense.ts";
 import { Brand, Icon } from "./icons.tsx";
 
+/** Why there are no runs: a team is still to come, or the work went past Showrunner. */
+export const noRuns = (state: string): [string, string] => ["In triage", "Queued", "Starting"].includes(state) ? ["No agent has worked on this here yet", "Its runs appear here as soon as a team starts"]
+  : ["No runs were recorded for this ticket", "Work done outside Showrunner does not show here"];
 /** What was clicked, and below which diagram its details stand. */
 interface Pick { node?: string; edge?: string; under: string }
 interface Props { source: Source; row: Summary; names: Record<string, string>; own: ReadonlySet<string>; now: number; full: () => void; turn?: (d: 1 | -1) => (() => void) | undefined }
@@ -27,7 +30,7 @@ export function Peek({ source, row, names, own, now, full, turn }: Props) {
       <p className="line"><Pill s={s} /><Project id={row.project} names={names} /><span className="who"><Avatar name={row.owner} />{row.owner ?? NOBODY}</span>{link?.startsWith("https://") && <a href={link} target="_blank" rel="noreferrer"><Brand name={link.includes("github.com") ? "github" : "clickup"} />{link.includes("github.com") ? "Request" : "Ticket"}</a>}</p>
       <p className="now"><b>{isStale(row, now) ? "No news for over 5 minutes" : s.now}</b>{row.reason && <> <Long text={row.reason} max={110} /></>}</p>
       <p className="line"><button className="main" onClick={full}>Open full page</button>{turn && <><button disabled={!before} onClick={before} aria-label="Previous ticket"><Icon name="back" />Previous</button><button disabled={!after} onClick={after} aria-label="Next ticket">Next</button></>}</p></header>
-    {error === "denied" ? say("You can see the summary of this ticket, but not its details.") : !events ? say(error ? `Could not load: ${error}. Trying again.` : "Loading…") : !w?.runs.length ? say("No agent has worked on this here yet. Its runs appear here as soon as a team starts.")
+    {error === "denied" ? say("You can see the summary of this ticket, but not its details.") : !events ? say(error ? `Could not load: ${error}. Trying again.` : "Loading…") : !w?.runs.length ? say(noRuns(row.state).join(". ") + ".")
       : [...w.attempts].reverse().map(a => { const again = w.runs.filter(r => r.attempt === a.id && r.purpose === "correction").length; return <section key={a.id} className="cycle" aria-label={cycle(a.id)} ref={e => { if (e) parts.current.set(a.id, e); else parts.current.delete(a.id); }}>
         <h3>{cycle(a.id)}<small>{a.started && new Date(a.started).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}{again > 0 && ` · ${again} ${again === 1 ? "correction" : "corrections"}`}{!a.ended && a === w.attempts.at(-1) ? w.active && " · at work" : ` · ${runEnd(w, a)}`}</small></h3>
         <WhyRun w={w} id={a.id} />
