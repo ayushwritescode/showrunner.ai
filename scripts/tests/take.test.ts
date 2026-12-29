@@ -11,9 +11,9 @@ import { author } from "../factory/take.ts";
 const TOOL = fileURLToPath(new URL("../../templates/claude/factory/factory.mjs", import.meta.url)), PAYLOAD = { run: "w1/1/a1", workflow: "wf-DEM-1-01", attempt: "a1", ticket: "DEM-1", scope: 1, base: "main", branch: "claude/cu-dem-1-a1" };
 
 test("Claude starts one task twice: exactly one session gets the ticket, the other reports nothing", async () => {
-  const dir = mkdtempSync(join(tmpdir(), "factory-take-")), stored: any[] = [], web = createServer(async (q, a) => { let s = ""; for await (const d of q) s += d; const list = JSON.parse(s); stored.push(...list); a.end(JSON.stringify({ events: list.map((e: any) => ({ id: e.id, status: "accepted" })) })); }).listen(0, "127.0.0.1");
+  const dir = mkdtempSync(join(tmpdir(), "factory-take-")), stored: any[] = [], web = createServer(async (q, a) => { let s = ""; for await (const d of q) s += d; const list = JSON.parse(s); stored.push(...list); a.end(JSON.stringify({ events: list.map((e: any) => ({ id: e.id, status: "accepted" })) })); }).listen(0, "127.0.0.1").unref(); // a failed check must not keep the file open
   await new Promise(ok => web.once("listening", ok)); const url = `http://127.0.0.1:${(web.address() as any).port}/`;
-  const git = (cwd: string, ...a: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { encoding: "utf8" }).trim();
+  const git = (cwd: string, ...a: string[]) => execFileSync("git", [cwd.endsWith(".git") ? "--git-dir" : "-C", cwd, "-c", "user.name=t", "-c", "user.email=t@example.com", ...a], { encoding: "utf8" }).trim();
   const server = join(dir, "server.git"), first = join(dir, "seed"); mkdirSync(first); execFileSync("git", ["init", "-q", "--bare", "-b", "main", server]);
   git(first, "init", "-q", "-b", "main"); writeFileSync(join(first, "a"), "1"); git(first, "add", "-A"); git(first, "commit", "-qm", "a"); git(first, "push", "-q", server, "main");
   const who = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@example.com", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@example.com" };
