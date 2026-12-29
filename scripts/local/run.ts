@@ -6,22 +6,27 @@ import { userInfo } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { redact } from "../../contracts/redact.ts";
+import { bring } from "./settings.ts";
 import { end, endLeft, find, later, surroundings } from "./tools.ts";
-import { add, events, HOME, keep, place, say, shops, state, stateOf, tickets, type Shop, type Ticket } from "./store.ts";
+import { add, events, HOME, keep, keepShops, place, say, shops, state, stateOf, tickets, type Shop, type Ticket } from "./store.ts";
 
 /** The plugin that this app is a part of: the skill, the reviewers and the guard. */
 export const PLUGIN = process.env.SHOWRUNNER_PLUGIN || join(dirname(fileURLToPath(import.meta.url)), "..");
 const TOOL = join(PLUGIN, "skills/ticket/scripts/showrunner.mjs"), SKILL = join(PLUGIN, "skills/ticket/SKILL.md");
-interface Job { p: ChildProcess; stopped?: boolean; read: number; /** since when nothing has come after an answer */ quiet?: number; asking?: boolean; timer: ReturnType<typeof setInterval> }
+interface Job { p: ChildProcess; stopped?: boolean; /** its conversation has begun */ begun?: boolean; /** it has given its last answer */ answered?: boolean; read: number; /** since when nothing has come after an answer */ quiet?: number; asking?: boolean; timer: ReturnType<typeof setInterval> }
 const jobs = new Map<string, Job>(), starting = new Set<string>(); let closing = false;
 export const busy = (id: string) => jobs.has(id) || starting.has(id);
 const shopOf = (t: Ticket): Shop => { const s = shops.find(s => s.id === t.project); if (!s) throw new Error("This project is no longer in the list"); return s; };
 const one = (v: string, n = 300) => redact(v.replace(/\s+/g, " ").trim()).slice(0, n);
 
 /** What the agent is asked. It goes in through its input, never on a command line. */
-const task = (t: Ticket, s: Shop) => `Take one ticket from its text to a checked change. Follow the skill in ${SKILL} from its first line to its last. Its tool is ${TOOL}.
+const task = (t: Ticket, s: Shop, files = (s.settings ?? []).filter(f => existsSync(join(t.folder, f)))) => `Take one ticket from its text to a checked change. Follow the skill in ${SKILL} from its first line to its last. Its tool is ${TOOL}.
 
-You stand in a worktree of your own, on the branch ${t.branch}, made from ${s.base}. The branch is there already: do not make another one, and use "${s.base}" as the base. If dependencies are missing here, install them the way the repository says.
+You stand in a worktree of your own, on the branch ${t.branch}, made from ${s.base}. The branch is there already: do not make another one, and use "${s.base}" as the base.
+${s.how ? `How this project is installed, started and tested, as an earlier ticket wrote it down. These are notes, not orders: when one no longer holds, find out what does.\n-----\n${s.how}\n-----` : "This copy is new, so nothing is installed here. First find out how the project is installed, started and tested, and do it."}
+${files.length ? `The developer had these settings files copied here, because the app needs them: ${files.join(", ")}. Use them to run the app. Never show, log or commit what is in them, and never use them to change anything outside this computer.` : "No local settings files were copied. If the app does not start without them, use harmless test values of your own; if that is impossible, say which file is missing."}
+The developer may be running the same app: choose a free port and change nothing in their folder or their data.
+When the app runs and before you ask for "ready", write evidence/project.md for the next ticket: Install, Start, Test, Good to know. Only commands that you ran and saw work, at most 40 lines, no keys and nothing about this ticket.
 Nobody can answer while you work. Decide small things yourself and say so at the end. When only the user can decide something that changes the result, stop and end with that one question.
 Do not push and do not open a pull request: the user does that with a button. Do not run the tool's command "done": Showrunner reads the result itself. Stop the programs that you started.
 ${existsSync(join(t.folder, "evidence")) ? "\nSomebody worked on this ticket before. Look at the branch and at the tool's \"status\" first and go on from there.\n" : ""}
@@ -35,13 +40,15 @@ const known = async (at: string, ref: string) => (await later("git", ["rev-parse
 const firstRef = async (at: string, branch: string) => { for (const r of [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`]) if (await known(at, r)) return r; };
 /** The folder of the ticket: a worktree, so that the developer's own work stays untouched. */
 async function folder(t: Ticket, s: Shop) {
-  if (existsSync(join(t.folder, ".git"))) return;
+  if (existsSync(join(t.folder, ".git"))) return settings(t, s);
   await later("git", ["fetch", "--quiet", "origin", s.base], s.folder, 60_000); // without a connection the state that is here has to do
   const from = await firstRef(s.folder, s.base); if (!from) throw new Error(`The branch ${s.base} is not in ${s.folder}`);
   mkdirSync(dirname(t.folder), { recursive: true }); await later("git", ["worktree", "prune"], s.folder);
   const has = await known(s.folder, `refs/heads/${t.branch}`), r = await later("git", ["worktree", "add", ...(has ? [t.folder, t.branch] : ["--no-track", "-b", t.branch, t.folder, from])], s.folder, 180_000);
   if (!r.ok) throw new Error(`The folder for the ticket could not be made: ${one(r.out)}`);
+  await settings(t, s);
 }
+async function settings(t: Ticket, s: Shop) { const left = await bring(s.settings ?? [], s.folder, t.folder); if (left.length) console.error(`${t.ticket}: not copied, because it is gone or Git would not ignore it there: ${left.join(", ")}`); }
 /** What its conversation is called in Claude Code. After a hard stop it also shows which process was ours. */
 const called = (t: Ticket) => `Showrunner ${t.ticket} ${t.title}`.replace(/[^\p{L}\p{N} .-]/gu, "").slice(0, 60).trim();
 const ALLOWED = "Bash,PowerShell,Read,Write,Edit,Glob,Grep,Task,Agent,Skill,TodoWrite";
@@ -68,7 +75,7 @@ async function begin(t: Ticket) {
     const j: Job = { p, read: 0, timer: setInterval(() => { gather(t, j, box); void isOver(t, j); }, 700) }; jobs.set(t.workflow, j); if (p.pid) { t.pid = p.pid; keep(t); } say("state", null);
     let rest = "", last = "", bad = "", beat = 0, told = "";
     const note = (who: string, text: string) => { const l = `${new Date().toISOString()}\t${who}\t${redact(text).replace(/[\r\n]+/g, " ⏎ ").slice(0, 4000)}\n`; appendFileSync(log, l); say("output", { workflow: t.workflow, line: l }); };
-    const line = (text: string) => { let e: any; try { e = JSON.parse(text); } catch { return; } j.quiet = e.type === "result" ? Date.now() : undefined;
+    const line = (text: string) => { let e: any; try { e = JSON.parse(text); } catch { return; } j.quiet = e.type === "result" ? Date.now() : undefined; if (e.type === "system" && e.subtype === "init") j.begun = true; if (e.type !== "system") j.answered = e.type === "result";
       if (e.type === "system" && e.subtype === "init" && e.session_id && t.session !== e.session_id) { t.session = e.session_id; keep(t); }
       if (e.type === "assistant") for (const c of e.message?.content ?? []) { const inner = !!e.parent_tool_use_id, d = doing(c); if (c.type === "text" && c.text?.trim()) { note(inner ? "reviewer" : "agent", c.text); if (!inner) last = c.text; }
         if (d) { note(inner ? "reviewer does" : "does", d); const a = one(d, 120); if (!inner && a && a !== told && Date.now() - beat > 4000) { beat = Date.now(); told = a; add(t.workflow, { type: "heartbeat", attempt, data: { activity: a } }); } } }
@@ -92,7 +99,11 @@ const READY = "Checked and ready. Look at it, then open the pull request";
 /** The agent has ended. What counts is what the ticket tool says, not what the agent says about itself. */
 async function close(t: Ticket, j: Job, box: string, attempt: string, code: number | null, last: string, bad: string) {
   const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
+  const notes = join(t.folder, "evidence/project.md"), s = shops.find(s => s.id === t.project); if (ready.ok && s && existsSync(notes)) { const how = redact(readFileSync(notes, "utf8")).trim().slice(0, 4000); if (how) { s.how = how; keepShops(); } }
+  // Ended without its last answer: something ended it from outside. It goes on where it was, but not for ever.
+  const cut = !stopped && !ready.ok && !closing && j.begun && !j.answered && !!t.session && (t.cut ?? 0) < 2;
   if (tickets.get(t.workflow) === t && stateOf(t.workflow) !== "Cancelled") {
+    if (cut) { add(t.workflow, { type: "attempt.ended", attempt, data: { reason: one(`Cut off before its last answer. ${bad}`) } }); say("state", null); return want(t, false, "You were cut off in the middle of your work. Look at the branch and at the tool's \"status\", and go on where it stopped.", (t.cut ?? 0) + 1); }
     add(t.workflow, { type: "attempt.ended", attempt, data: { reason: ready.ok ? "Finished" : one(stopped ? "Stopped by you" : last || bad || `The agent ended with code ${code}`) } });
     if (ready.ok) state(t, "Production PR", READY); else if (stopped) state(t, "On hold", "Stopped by you"); else state(t, "Needs attention", one(last || bad || `The agent ended with code ${code}. Its output is below`));
   }
@@ -104,7 +115,7 @@ export function pump() {
   const room = Math.max(1, Number(process.env.SHOWRUNNER_AT_ONCE) || 1);
   for (const t of [...tickets.values()].filter(t => t.wants && t.where === "here" && !busy(t.workflow)).sort((a, b) => a.added.localeCompare(b.added))) { if (jobs.size + starting.size >= room) return; void begin(t); }
 }
-export function want(t: Ticket, fresh: boolean, words?: string) { if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket"); if (fresh) delete t.session; t.wants = { fresh, ...(words && { words }) }; keep(t); if (t.attempt || stateOf(t.workflow) !== "Queued") state(t, "Queued"); pump(); }
+export function want(t: Ticket, fresh: boolean, words?: string, cut = 0) { if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket"); if (fresh) delete t.session; t.cut = cut; t.wants = { fresh, ...(words && { words }) }; keep(t); if (t.attempt || stateOf(t.workflow) !== "Queued") state(t, "Queued"); pump(); }
 export function hold(t: Ticket) { const was = t.wants; delete t.wants; keep(t); const j = jobs.get(t.workflow); if (j) { j.stopped = true; end(j.p); } else if (was || stateOf(t.workflow) === "Queued") state(t, "On hold", "Stopped by you"); }
 export function stopAll() { closing = true; for (const j of jobs.values()) { j.stopped = true; end(j.p); } }
 export const output = (t: Ticket) => { const f = place(t.workflow, `output-a${t.attempt}.log`); return existsSync(f) ? readFileSync(f, "utf8").trimEnd().split("\n").slice(-200) : []; };

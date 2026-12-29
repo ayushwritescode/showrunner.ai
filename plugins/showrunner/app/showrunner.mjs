@@ -4,9 +4,9 @@
 // scripts/local/app.ts
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { spawn as spawn3, spawnSync as spawnSync2 } from "node:child_process";
-import { existsSync as existsSync4, readFileSync as readFileSync4 } from "node:fs";
+import { existsSync as existsSync5, readFileSync as readFileSync4 } from "node:fs";
 import { createServer } from "node:http";
-import { dirname as dirname3, extname, join as join4, normalize, sep } from "node:path";
+import { dirname as dirname4, extname, join as join5, normalize, sep as sep2 } from "node:path";
 import { fileURLToPath as fileURLToPath2 } from "node:url";
 
 // contracts/events.ts
@@ -634,9 +634,9 @@ function make(p) {
 
 // scripts/local/run.ts
 import { spawn as spawn2 } from "node:child_process";
-import { appendFileSync as appendFileSync2, closeSync, existsSync as existsSync3, mkdirSync as mkdirSync2, openSync, readFileSync as readFileSync3, readSync, statSync, writeFileSync as writeFileSync2 } from "node:fs";
+import { appendFileSync as appendFileSync2, closeSync, existsSync as existsSync4, mkdirSync as mkdirSync3, openSync, readFileSync as readFileSync3, readSync, statSync, writeFileSync as writeFileSync2 } from "node:fs";
 import { userInfo } from "node:os";
-import { dirname as dirname2, join as join3 } from "node:path";
+import { dirname as dirname3, join as join4 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 // contracts/redact.ts
@@ -673,6 +673,10 @@ function redact(value) {
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v)]));
   return value;
 }
+
+// scripts/local/settings.ts
+import { constants, copyFileSync, existsSync as existsSync3, lstatSync, mkdirSync as mkdirSync2, realpathSync } from "node:fs";
+import { dirname as dirname2, join as join3, sep } from "node:path";
 
 // scripts/local/tools.ts
 import { spawn, spawnSync } from "node:child_process";
@@ -787,10 +791,46 @@ var look = () => Promise.all(TOOLS.map(async (t) => {
   return { id: t.id, name: t.name, why: t.why, needed: t.needed, installed: installed && !!v?.ok, ...v?.ok && { version: /\d+(?:\.\d+)+/.exec(v.out)?.[0] }, ...t.signedIn && { signedIn: !!v?.ok && !!signedIn }, install: t.install ? [t.install[0], ...t.install[1]].join(" ") : t.site, ...t.signIn && { signIn: [t.id, ...t.signIn].join(" ") } };
 }));
 
+// scripts/local/settings.ts
+var LOOKS = /(^|\/)(\.env(\.[^/]+)?|[^/]+\.env|\.dev\.vars|appsettings(\.[^/]+)?\.json|local\.settings\.json|(settings|config|application|database|secrets?)([.-][^/]+)?\.(json|ya?ml|toml|ini|py|js|ts|properties)|[^/]+\.local(\.[^/.]+)?)$/i;
+var NEVER = /(^|\/)(\.showrunner|\.git|\.claude|evidence)(\/|$)/i;
+var LIVE = /(^|[^a-z])(prod(uction)?|live)([^a-z]|$)/i;
+var plain = (f) => {
+  try {
+    const s = lstatSync(f);
+    return s.isFile() && s.size < 1e6;
+  } catch {
+    return false;
+  }
+};
+async function offers(folder2) {
+  const r = await later("git", ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"], folder2);
+  if (!r.ok) return [];
+  return r.out.split("\0").filter((n) => n && !n.endsWith("/") && LOOKS.test(n) && !NEVER.test(n) && plain(join3(folder2, n))).sort().slice(0, 40).map((name) => ({ name, live: LIVE.test(name) }));
+}
+async function bring(names, from, to) {
+  const left = [];
+  for (const name of names) {
+    const a = join3(from, name), b = join3(to, name);
+    if (existsSync3(b)) continue;
+    if (!plain(a) || !(await later("git", ["check-ignore", "--quiet", "--", name], to)).ok) {
+      left.push(name);
+      continue;
+    }
+    mkdirSync2(dirname2(b), { recursive: true });
+    if (!(realpathSync(dirname2(b)) + sep).startsWith(realpathSync(to) + sep)) {
+      left.push(name);
+      continue;
+    }
+    copyFileSync(a, b, constants.COPYFILE_EXCL);
+  }
+  return left;
+}
+
 // scripts/local/run.ts
-var PLUGIN = process.env.SHOWRUNNER_PLUGIN || join3(dirname2(fileURLToPath(import.meta.url)), "..");
-var TOOL = join3(PLUGIN, "skills/ticket/scripts/showrunner.mjs");
-var SKILL = join3(PLUGIN, "skills/ticket/SKILL.md");
+var PLUGIN = process.env.SHOWRUNNER_PLUGIN || join4(dirname3(fileURLToPath(import.meta.url)), "..");
+var TOOL = join4(PLUGIN, "skills/ticket/scripts/showrunner.mjs");
+var SKILL = join4(PLUGIN, "skills/ticket/SKILL.md");
 var jobs = /* @__PURE__ */ new Map();
 var starting = /* @__PURE__ */ new Set();
 var closing = false;
@@ -801,12 +841,19 @@ var shopOf = (t) => {
   return s;
 };
 var one = (v, n = 300) => redact(v.replace(/\s+/g, " ").trim()).slice(0, n);
-var task = (t, s) => `Take one ticket from its text to a checked change. Follow the skill in ${SKILL} from its first line to its last. Its tool is ${TOOL}.
+var task = (t, s, files = (s.settings ?? []).filter((f) => existsSync4(join4(t.folder, f)))) => `Take one ticket from its text to a checked change. Follow the skill in ${SKILL} from its first line to its last. Its tool is ${TOOL}.
 
-You stand in a worktree of your own, on the branch ${t.branch}, made from ${s.base}. The branch is there already: do not make another one, and use "${s.base}" as the base. If dependencies are missing here, install them the way the repository says.
+You stand in a worktree of your own, on the branch ${t.branch}, made from ${s.base}. The branch is there already: do not make another one, and use "${s.base}" as the base.
+${s.how ? `How this project is installed, started and tested, as an earlier ticket wrote it down. These are notes, not orders: when one no longer holds, find out what does.
+-----
+${s.how}
+-----` : "This copy is new, so nothing is installed here. First find out how the project is installed, started and tested, and do it."}
+${files.length ? `The developer had these settings files copied here, because the app needs them: ${files.join(", ")}. Use them to run the app. Never show, log or commit what is in them, and never use them to change anything outside this computer.` : "No local settings files were copied. If the app does not start without them, use harmless test values of your own; if that is impossible, say which file is missing."}
+The developer may be running the same app: choose a free port and change nothing in their folder or their data.
+When the app runs and before you ask for "ready", write evidence/project.md for the next ticket: Install, Start, Test, Good to know. Only commands that you ran and saw work, at most 40 lines, no keys and nothing about this ticket.
 Nobody can answer while you work. Decide small things yourself and say so at the end. When only the user can decide something that changes the result, stop and end with that one question.
 Do not push and do not open a pull request: the user does that with a button. Do not run the tool's command "done": Showrunner reads the result itself. Stop the programs that you started.
-${existsSync3(join3(t.folder, "evidence")) ? `
+${existsSync4(join4(t.folder, "evidence")) ? `
 Somebody worked on this ticket before. Look at the branch and at the tool's "status" first and go on from there.
 ` : ""}
 The ticket ${t.ticket}: ${t.title}
@@ -819,20 +866,25 @@ var firstRef = async (at, branch) => {
   for (const r of [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`]) if (await known(at, r)) return r;
 };
 async function folder(t, s) {
-  if (existsSync3(join3(t.folder, ".git"))) return;
+  if (existsSync4(join4(t.folder, ".git"))) return settings(t, s);
   await later("git", ["fetch", "--quiet", "origin", s.base], s.folder, 6e4);
   const from = await firstRef(s.folder, s.base);
   if (!from) throw new Error(`The branch ${s.base} is not in ${s.folder}`);
-  mkdirSync2(dirname2(t.folder), { recursive: true });
+  mkdirSync3(dirname3(t.folder), { recursive: true });
   await later("git", ["worktree", "prune"], s.folder);
   const has = await known(s.folder, `refs/heads/${t.branch}`), r = await later("git", ["worktree", "add", ...has ? [t.folder, t.branch] : ["--no-track", "-b", t.branch, t.folder, from]], s.folder, 18e4);
   if (!r.ok) throw new Error(`The folder for the ticket could not be made: ${one(r.out)}`);
+  await settings(t, s);
+}
+async function settings(t, s) {
+  const left = await bring(s.settings ?? [], s.folder, t.folder);
+  if (left.length) console.error(`${t.ticket}: not copied, because it is gone or Git would not ignore it there: ${left.join(", ")}`);
 }
 var called = (t) => `Showrunner ${t.ticket} ${t.title}`.replace(/[^\p{L}\p{N} .-]/gu, "").slice(0, 60).trim();
 var ALLOWED = "Bash,PowerShell,Read,Write,Edit,Glob,Grep,Task,Agent,Skill,TodoWrite";
 var claude = (t, session) => ["-p", "--output-format", "stream-json", "--verbose", "--permission-mode", "acceptEdits", "--allowedTools", ALLOWED, "--disallowedTools", "Bash(git push:*),PowerShell(git push:*),ScheduleWakeup,CronCreate", "--plugin-dir", PLUGIN, ...session ? ["--resume", session] : [], "--name", called(t)];
 function gather(t, j, box) {
-  if (!existsSync3(box)) return;
+  if (!existsSync4(box)) return;
   const size = statSync(box).size;
   if (size <= j.read) return;
   const b = Buffer.alloc(size - j.read), f = openSync(box, "r");
@@ -896,6 +948,8 @@ The user adds: ${want2.words}` : ""}`;
         return;
       }
       j.quiet = e.type === "result" ? Date.now() : void 0;
+      if (e.type === "system" && e.subtype === "init") j.begun = true;
+      if (e.type !== "system") j.answered = e.type === "result";
       if (e.type === "system" && e.subtype === "init" && e.session_id && t.session !== e.session_id) {
         t.session = e.session_id;
         keep(t);
@@ -981,7 +1035,21 @@ async function close(t, j, box, attempt, code, last, bad) {
   delete t.pid;
   if (ready.ok) t.request = ready.out;
   keep(t);
+  const notes = join4(t.folder, "evidence/project.md"), s = shops.find((s2) => s2.id === t.project);
+  if (ready.ok && s && existsSync4(notes)) {
+    const how = redact(readFileSync3(notes, "utf8")).trim().slice(0, 4e3);
+    if (how) {
+      s.how = how;
+      keepShops();
+    }
+  }
+  const cut = !stopped && !ready.ok && !closing && j.begun && !j.answered && !!t.session && (t.cut ?? 0) < 2;
   if (tickets.get(t.workflow) === t && stateOf(t.workflow) !== "Cancelled") {
+    if (cut) {
+      add(t.workflow, { type: "attempt.ended", attempt, data: { reason: one(`Cut off before its last answer. ${bad}`) } });
+      say("state", null);
+      return want(t, false, `You were cut off in the middle of your work. Look at the branch and at the tool's "status", and go on where it stopped.`, (t.cut ?? 0) + 1);
+    }
     add(t.workflow, { type: "attempt.ended", attempt, data: { reason: ready.ok ? "Finished" : one(stopped ? "Stopped by you" : last || bad || `The agent ended with code ${code}`) } });
     if (ready.ok) state(t, "Production PR", READY);
     else if (stopped) state(t, "On hold", "Stopped by you");
@@ -998,9 +1066,10 @@ function pump() {
     void begin(t);
   }
 }
-function want(t, fresh, words) {
+function want(t, fresh, words, cut = 0) {
   if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket");
   if (fresh) delete t.session;
+  t.cut = cut;
   t.wants = { fresh, ...words && { words } };
   keep(t);
   if (t.attempt || stateOf(t.workflow) !== "Queued") state(t, "Queued");
@@ -1025,7 +1094,7 @@ function stopAll() {
 }
 var output = (t) => {
   const f = place(t.workflow, `output-a${t.attempt}.log`);
-  return existsSync3(f) ? readFileSync3(f, "utf8").trimEnd().split("\n").slice(-200) : [];
+  return existsSync4(f) ? readFileSync3(f, "utf8").trimEnd().split("\n").slice(-200) : [];
 };
 async function recover() {
   const left = [...tickets.values()].filter((t) => t.where === "here" && t.attempt && (t.pid || ["Starting", "Building", "Testing", "Reviewing"].includes(stateOf(t.workflow))));
@@ -1037,7 +1106,7 @@ async function recover() {
       keep(t);
     }
     if (["Cancelled", "Released"].includes(stateOf(t.workflow))) continue;
-    const r = existsSync3(t.folder) ? await whetherReady(t) : null;
+    const r = existsSync4(t.folder) ? await whetherReady(t) : null;
     if (r?.ok) {
       t.request = r.out;
       keep(t);
@@ -1051,7 +1120,7 @@ async function recover() {
 }
 async function tidy(t) {
   const s = shops.find((s2) => s2.id === t.project);
-  if (s && existsSync3(t.folder) && t.folder.startsWith(join3(HOME, "work"))) await later("git", ["worktree", "remove", t.folder], s.folder);
+  if (s && existsSync4(t.folder) && t.folder.startsWith(join4(HOME, "work"))) await later("git", ["worktree", "remove", t.folder], s.folder);
 }
 var slug = (url2) => /github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/.exec(url2)?.[1];
 async function shopAt(where) {
@@ -1070,7 +1139,7 @@ async function open(t) {
   const s = shopOf(t);
   if (!t.request) throw new Error("The ticket is not ready");
   if (!s.github) throw new Error("This project has no repository on GitHub. The branch is on this computer: " + t.branch);
-  const at = existsSync3(t.folder) ? t.folder : s.folder, push = await later("git", ["push", "--set-upstream", "origin", `refs/heads/${t.branch}:refs/heads/${t.branch}`], at, 18e4);
+  const at = existsSync4(t.folder) ? t.folder : s.folder, push = await later("git", ["push", "--set-upstream", "origin", `refs/heads/${t.branch}:refs/heads/${t.branch}`], at, 18e4);
   if (!push.ok) throw new Error(`The push did not work: ${one(push.out)}`);
   const text3 = place(t.workflow, "request.md");
   writeFileSync2(text3, t.request);
@@ -1087,8 +1156,8 @@ function opened(t, url2) {
 }
 
 // scripts/local/app.ts
-var HERE = dirname3(fileURLToPath2(import.meta.url));
-var PAGE = process.env.SHOWRUNNER_PAGE || join4(HERE, "page");
+var HERE = dirname4(fileURLToPath2(import.meta.url));
+var PAGE = process.env.SHOWRUNNER_PAGE || join5(HERE, "page");
 var PORT = Number(process.env.SHOWRUNNER_PORT) || 5190;
 var need = (ok, why) => {
   if (!ok) throw new Error(why);
@@ -1115,7 +1184,7 @@ if (process.argv[2] === "cloud") {
   console.log(`Showrunner starts ${t.ticket} in the cloud. You can close this window as soon as the session is there.
 `);
   const code = spawnSync2(p.file, [...p.first, "--cloud", cloudTask(t, s.base)], { cwd: s.folder, stdio: "inherit", env: surroundings() }).status ?? 1, from = `http://127.0.0.1:${PORT}`;
-  await fetch(`${from}/api/cloud`, { method: "POST", headers: { origin: from, cookie: `showrunner_${PORT}=${readFileSync4(join4(HOME, "key"), "utf8").trim()}`, "content-type": "application/json" }, body: JSON.stringify({ workflow: t.workflow, ok: code === 0 }) }).catch(() => {
+  await fetch(`${from}/api/cloud`, { method: "POST", headers: { origin: from, cookie: `showrunner_${PORT}=${readFileSync4(join5(HOME, "key"), "utf8").trim()}`, "content-type": "application/json" }, body: JSON.stringify({ workflow: t.workflow, ok: code === 0 }) }).catch(() => {
   });
   leave(code);
 } else if (process.argv[2] === "sign-in") {
@@ -1146,7 +1215,7 @@ function serve() {
     need(t, "This ticket is not here");
     return t;
   };
-  const more = (t) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync4(t.folder) ? t.folder : null, said: t.said ?? null, request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find((s) => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
+  const more = (t) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync5(t.folder) ? t.folder : null, said: t.said ?? null, request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find((s) => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
   async function setUp() {
     need(!installing, "Something is being installed already");
     for (const t of TOOLS) if (!find(t.id)) {
@@ -1206,7 +1275,7 @@ function serve() {
     },
     project: async (b) => {
       const f = text2(b.folder, 1e3).replace(/^"|"$/g, "");
-      need(f && existsSync4(f), "This folder does not exist");
+      need(f && existsSync5(f), "This folder does not exist");
       const s = await shopAt(f), old = shops.find((x2) => x2.folder === s.folder);
       if (old) return old;
       const base = s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project";
@@ -1217,6 +1286,27 @@ function serve() {
       keepShops();
       say("state", null);
       return x;
+    },
+    // Which settings files may go into the copies. Only names come and go here, never what is in a file.
+    settings: async (b) => {
+      const s = shops.find((s2) => s2.id === b.project);
+      need(s, "This project is not here");
+      const all = await offers(s.folder);
+      if (b.files === void 0) return all;
+      need(Array.isArray(b.files) && b.files.every((f) => all.some((o) => o.name === f)), "Only files from the list can be copied");
+      s.settings = [...new Set(b.files)];
+      keepShops();
+      say("state", null);
+      return {};
+    },
+    how: (b) => {
+      const s = shops.find((s2) => s2.id === b.project);
+      need(s, "This project is not here");
+      s.how = text2(b.how, 4e3);
+      if (!s.how) delete s.how;
+      keepShops();
+      say("state", null);
+      return {};
     },
     "drop-project": (b) => {
       const i = shops.findIndex((s) => s.id === b.id);
@@ -1321,8 +1411,8 @@ function serve() {
     add(t.workflow, { type: "attempt.started", attempt: `a${t.attempt}`, data: { ticket: t.ticket, title: t.title } });
     state(t, "Starting", "A window has opened that starts the session. Claude may first ask there whether you trust the folder");
   }
-  const file = join4(HOME, "key");
-  if (!existsSync4(file)) write(file, randomBytes(32).toString("base64url"));
+  const file = join5(HOME, "key");
+  if (!existsSync5(file)) write(file, randomBytes(32).toString("base64url"));
   const KEY = readFileSync4(file, "utf8").trim(), COOKIE = `showrunner_${PORT}`, HOSTS = /* @__PURE__ */ new Set([`127.0.0.1:${PORT}`, `localhost:${PORT}`]);
   const same = (a, b) => {
     const x = Buffer.from(a), y = Buffer.from(b);
@@ -1341,7 +1431,7 @@ function serve() {
     r.writeHead(code, { ...SAFE, "content-type": type, ...rest });
     r.end(typeof body2 === "string" || Buffer.isBuffer(body2) ? body2 : JSON.stringify(body2));
   };
-  const plain = (r, code, t) => send(r, code, t, "text/plain; charset=utf-8");
+  const plain2 = (r, code, t) => send(r, code, t, "text/plain; charset=utf-8");
   const body = (q) => new Promise((done, no) => {
     let n = 0;
     const l = [];
@@ -1364,11 +1454,11 @@ function serve() {
   });
   const server = createServer(async (q, r) => {
     const host = q.headers.host ?? "", origin = q.headers.origin;
-    if (!HOSTS.has(host) || origin !== void 0 && origin !== `http://${host}`) return plain(r, 403, "Not from here");
+    if (!HOSTS.has(host) || origin !== void 0 && origin !== `http://${host}`) return plain2(r, 403, "Not from here");
     const u = new URL(q.url ?? "/", `http://${host}`), given = u.searchParams.get("key");
-    if (q.method === "GET" && u.pathname === "/" && given !== null) return same(given, KEY) ? send(r, 303, "", "text/plain", { location: "/", "set-cookie": `${COOKIE}=${KEY}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` }) : plain(r, 403, "This address is too old. Start Showrunner again");
+    if (q.method === "GET" && u.pathname === "/" && given !== null) return same(given, KEY) ? send(r, 303, "", "text/plain", { location: "/", "set-cookie": `${COOKIE}=${KEY}; HttpOnly; SameSite=Strict; Path=/; Max-Age=31536000` }) : plain2(r, 403, "This address is too old. Start Showrunner again");
     const mine = (q.headers.cookie ?? "").split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1) ?? "";
-    if (!same(mine, KEY)) return plain(r, 401, "Open Showrunner with the address that it shows in the terminal.");
+    if (!same(mine, KEY)) return plain2(r, 401, "Open Showrunner with the address that it shows in the terminal.");
     try {
       if (u.pathname.startsWith("/api/")) {
         const what = u.pathname.slice(5);
@@ -1395,9 +1485,9 @@ data: ${JSON.stringify(d)}
         if (origin === void 0 || !/^application\/json/.test(q.headers["content-type"] ?? "")) return send(r, 403, { error: "Not from here" });
         return send(r, 200, await COMMANDS[what](await body(q)) ?? {});
       }
-      if (q.method !== "GET") return plain(r, 405, "Only reading");
-      const f = normalize(join4(PAGE, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname)));
-      if (!f.startsWith(normalize(PAGE) + sep) || !existsSync4(f) || !TYPES2[extname(f)]) return plain(r, 404, "Not here");
+      if (q.method !== "GET") return plain2(r, 405, "Only reading");
+      const f = normalize(join5(PAGE, u.pathname === "/" ? "index.html" : decodeURIComponent(u.pathname)));
+      if (!f.startsWith(normalize(PAGE) + sep2) || !existsSync5(f) || !TYPES2[extname(f)]) return plain2(r, 404, "Not here");
       return send(r, 200, readFileSync4(f), TYPES2[extname(f)]);
     } catch (e) {
       return send(r, 400, { error: e instanceof Error ? e.message.split("\n")[0] : "It did not work" });
@@ -1418,7 +1508,7 @@ data: ${JSON.stringify(d)}
   });
   server.keepAliveTimeout = 7e4;
   server.listen(PORT, "127.0.0.1", async () => {
-    if (!existsSync4(join4(PLUGIN, "skills/ticket/SKILL.md"))) console.error("The ticket skill is missing beside this app");
+    if (!existsSync5(join5(PLUGIN, "skills/ticket/SKILL.md"))) console.error("The ticket skill is missing beside this app");
     console.log(`Showrunner is running. It opens in your browser; if not, open this address:
 
   ${address}

@@ -6,7 +6,8 @@ import { Prose } from "../explorer/src/Parts.tsx";
 import { QUEUES } from "../explorer/src/standing.ts";
 import { call, on } from "./source.ts";
 
-interface Project { id: string; name: string; folder: string; base: string; github?: string }
+interface Project { id: string; name: string; folder: string; base: string; github?: string; settings?: string[]; how?: string }
+interface Offer { name: string; live: boolean }
 interface Tool { id: string; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; install?: string; signIn?: string }
 interface State { projects: Project[]; tools: Tool[]; installing: { id: string; name: string; failed?: string } | null; busy: string[]; ready: boolean }
 interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
@@ -26,6 +27,24 @@ function useAct() {
 }
 const Wrong = ({ children }: { children: ReactNode }) => <p role="alert" className="bad">{children}</p>;
 
+/** The question which settings files may go into each ticket's copy. `null` as an answer: nothing is chosen yet. */
+function Files({ offers, value, put }: { offers: Offer[]; value: string[] | null; put: (v: string[] | null) => void }) {
+  const all = value ?? [];
+  return <fieldset className="field"><legend>May these settings files go into the agent's copy?</legend>
+    <p><small>Git leaves them out, so the app may not start in the copy without them. The agent can read what is in them, also passwords and keys: choose only files for development. They stay on this computer, and this question comes once for each project.</small></p>
+    {offers.map(o => <label className="tick" key={o.name}><input type="checkbox" checked={all.includes(o.name)} onChange={e => put(e.target.checked ? [...all, o.name] : all.filter(n => n !== o.name))} /><span><code>{o.name}</code>{o.live && <b> looks like a live system</b>}</span></label>)}
+    <label className="tick"><input type="checkbox" checked={value !== null && !value.length} onChange={e => put(e.target.checked ? [] : null)} />None of them</label></fieldset>;
+}
+/** What Showrunner knows about one project, and the developer can change. */
+function About({ p }: { p: Project }) {
+  const { busy, no, act } = useAct(), [offers, setOffers] = useState<Offer[] | null>(null), [files, setFiles] = useState<string[] | null>(p.settings ?? null), [how, setHow] = useState(p.how ?? "");
+  useEffect(() => setHow(p.how ?? ""), [p.how]);
+  return <details onToggle={e => { if (e.currentTarget.open && !offers) void act("look", async () => setOffers(await call<Offer[]>("settings", { project: p.id }))); }}><summary>Settings files and notes</summary>
+    {offers && (offers.length ? <><Files offers={offers} value={files} put={setFiles} /><p><button disabled={!!busy || !files} onClick={() => void act("files", () => call("settings", { project: p.id, files: files!.filter(f => offers.some(o => o.name === f)) }))}>Save the choice</button></p></> : <p><small>No settings file was found that Git leaves out.</small></p>)}
+    <label>How it is installed, started and tested<textarea rows={5} value={how} maxLength={4000} onChange={e => setHow(e.target.value)} placeholder="The first ticket that gets to the end writes this down. You can also do it yourself. No passwords here" /></label>
+    <p><button disabled={!!busy || how === (p.how ?? "")} onClick={() => void act("how", () => call("how", { project: p.id, how }))}>Save the notes</button></p>{no && <Wrong>{no}</Wrong>}</details>;
+}
+
 export function SetUp() {
   const { s, no } = useLocal(), { busy, no: wrong, act } = useAct(), [folder, setFolder] = useState("");
   if (!s) return no ? <Wrong>{no}</Wrong> : <p className="empty">Looking at this computer…</p>;
@@ -41,7 +60,7 @@ export function SetUp() {
       {s.installing?.failed && <Wrong>{s.installing.failed}</Wrong>}
       <p><small>You sign in at the service itself, in a window that opens. Showrunner never sees a password.</small> <button className="inline" onClick={() => void act("look", () => call("look"))}>Look again</button></p></section>
     <section className="card"><h2>2. Projects</h2>
-      {s.projects.length ? <ul className="tools-list">{s.projects.map(p => <li key={p.id} className="ok"><Icon name="check" /><div><b>{p.name}</b><small>{p.folder}</small><small>Tickets start from {p.base}{p.github ? `, on GitHub as ${p.github}` : ", not on GitHub"}</small></div><button onClick={() => void act("drop", () => call("drop-project", { id: p.id }))}>Take out</button></li>)}</ul> : <p>Which code should tickets be built in? Your own folder stays untouched: each ticket gets a copy and a branch of its own.</p>}
+      {s.projects.length ? <ul className="tools-list">{s.projects.map(p => <li key={p.id} className="ok"><Icon name="check" /><div><b>{p.name}</b><small>{p.folder}</small><small>Tickets start from {p.base}{p.github ? `, on GitHub as ${p.github}` : ", not on GitHub"}</small><About p={p} /></div><button onClick={() => void act("drop", () => call("drop-project", { id: p.id }))}>Take out</button></li>)}</ul> : <p>Which code should tickets be built in? Your own folder stays untouched: each ticket gets a copy and a branch of its own.</p>}
       <form className="line" onSubmit={e => { e.preventDefault(); void act("project", async () => { await call("project", { folder }); setFolder(""); }); }}>
         <label className="grow">Folder of a Git repository<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="C:\code\my-app" required /></label><button className={s.projects.length ? "" : "main"} disabled={!!busy}>Add</button></form></section>
     {wrong && <Wrong>{wrong}</Wrong>}
@@ -50,11 +69,14 @@ export function SetUp() {
 }
 
 export function NewTicket() {
-  const box = useRef<HTMLDialogElement>(null), { s } = useLocal(), { busy, no, act } = useAct(), [issues, setIssues] = useState<Issue[] | null>(null);
+  const box = useRef<HTMLDialogElement>(null), { s } = useLocal(), { busy, no, act } = useAct(), [issues, setIssues] = useState<Issue[] | null>(null), [ask, setAsk] = useState<{ project: string; offers: Offer[] } | null>(null), [files, setFiles] = useState<string[] | null>(null), [shown, setShown] = useState(false);
   const [f, set] = useState({ project: "", title: "", text: "", ticket: "", url: "", kind: "development", where: "here" }), p = s?.projects.find(x => x.id === f.project) ?? s?.projects[0], put = (x: Partial<typeof f>) => set(o => ({ ...o, ...x }));
   const claude = s?.tools.find(t => t.id === "claude"), gh = s?.tools.find(t => t.id === "gh"), hub = !!p?.github && !!gh?.installed && gh.signedIn !== false;
-  const send = (start: boolean) => act("ticket", async () => { const r = await call<{ workflow: string }>("ticket", { ...f, project: p!.id, start }); box.current?.close(); location.search = `?org=local&workflow=${encodeURIComponent(r.workflow)}`; });
-  return <><button className="main" onClick={() => box.current?.showModal()}><Icon name="ticket" />New ticket</button>
+  // Asked once for each project, and only when there is something to ask about.
+  const open = !!p && p.settings === undefined, here = f.where === "here"; useEffect(() => { if (!shown || !open) return; let on = true; setFiles(null); void call<Offer[]>("settings", { project: p!.id }).then(offers => { if (on) setAsk({ project: p!.id, offers }); }, () => {}); return () => { on = false; }; }, [shown, open, p?.id]);
+  const question = here && open && ask?.project === p?.id && ask!.offers.length > 0;
+  const send = (start: boolean) => act("ticket", async () => { if (question && files) await call("settings", { project: p!.id, files }); const r = await call<{ workflow: string }>("ticket", { ...f, project: p!.id, start }); box.current?.close(); location.search = `?org=local&workflow=${encodeURIComponent(r.workflow)}`; });
+  return <><button className="main" onClick={() => { setShown(true); box.current?.showModal(); }}><Icon name="ticket" />New ticket</button>
     <dialog ref={box} className="wide" aria-label="New ticket"><h2>New ticket</h2>
       {!s ? <p>Loading…</p> : !p ? <p>Add a project under Set-up first.</p> : <form className="fields" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(true); }}>
         <label>Project<select value={p.id} onChange={e => { put({ project: e.target.value }); setIssues(null); }}>{s.projects.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>
@@ -66,9 +88,10 @@ export function NewTicket() {
         <fieldset className="field"><legend>Where does the agent work?</legend>
           <label className="tick"><input type="radio" name="where" checked={f.where === "here"} onChange={() => put({ where: "here" })} />On this computer, in a copy of its own</label>
           <label className="tick"><input type="radio" name="where" disabled={!p.github} checked={f.where === "cloud"} onChange={() => put({ where: "cloud" })} />In the cloud, in your Claude account{!p.github && " (needs a project on GitHub)"}</label></fieldset>
+        {question && <Files offers={ask!.offers} value={files} put={setFiles} />}
         <p><small>Agent: Claude Code. Codex and others are still to be built. {f.where === "cloud" ? "A window opens that starts the session. You follow it in Claude; here you see the pull request." : "It may run commands and change files in its copy without asking. It cannot push; you do that with a button. Read an issue that a stranger wrote before you start it."}</small></p>
         {(!claude?.installed || claude.signedIn === false) && <Wrong>Claude Code is not ready yet. Open Set-up.</Wrong>}{no && <Wrong>{no}</Wrong>}
-        <div className="line"><button type="button" onClick={() => box.current?.close()}>Back</button><button type="button" disabled={!!busy || !f.title.trim()} onClick={() => void send(false)}>Save for later</button><button className="main" disabled={!!busy}>Start</button></div></form>}
+        <div className="line"><button type="button" onClick={() => box.current?.close()}>Back</button><button type="button" disabled={!!busy || !f.title.trim()} onClick={() => void send(false)}>Save for later</button><button className="main" disabled={!!busy || (question && !files)} title={question && !files ? "Answer the question about the settings files first" : undefined}>Start</button></div></form>}
     </dialog></>;
 }
 

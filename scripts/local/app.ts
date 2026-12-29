@@ -10,6 +10,7 @@ import { KINDS, type Kind } from "../../contracts/events.ts";
 import type { Order } from "../../apps/explorer/src/source.ts";
 import { add, events, hear, HOME, keep, keepShops, make, place, say, shops, state, stateOf, summary, tickets, write, type Ticket } from "./store.ts";
 import { busy, hold, open, opened, output, PLUGIN, pump, recover, shopAt, stopAll, tidy, want } from "./run.ts";
+import { offers } from "./settings.ts";
 import { find, later, look, surroundings, terminal, TOOLS, type Tool } from "./tools.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), PAGE = process.env.SHOWRUNNER_PAGE || join(HERE, "page"), PORT = Number(process.env.SHOWRUNNER_PORT) || 5190;
@@ -66,6 +67,10 @@ const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
   "sign-in": b => { signIn(String(b.id)); return {}; },
   project: async b => { const f = text(b.folder, 1000).replace(/^"|"$/g, ""); need(f && existsSync(f), "This folder does not exist"); const s = await shopAt(f), old = shops.find(x => x.folder === s.folder); if (old) return old;
     const base = s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project"; let id = base, n = 1; while (shops.some(x => x.id === id)) id = `${base}-${++n}`; const x = { id, ...s }; shops.push(x); keepShops(); say("state", null); return x; },
+  // Which settings files may go into the copies. Only names come and go here, never what is in a file.
+  settings: async b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); const all = await offers(s.folder); if (b.files === undefined) return all;
+    need(Array.isArray(b.files) && b.files.every((f: unknown) => all.some(o => o.name === f)), "Only files from the list can be copied"); s.settings = [...new Set<string>(b.files)]; keepShops(); say("state", null); return {}; },
+  how: b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); s.how = text(b.how, 4000); if (!s.how) delete s.how; keepShops(); say("state", null); return {}; },
   "drop-project": b => { const i = shops.findIndex(s => s.id === b.id); need(i >= 0, "This project is not here"); need(![...tickets.values()].some(t => t.project === b.id && !["Released", "Cancelled"].includes(stateOf(t.workflow))), "Finish or cancel its tickets first"); shops.splice(i, 1); keepShops(); say("state", null); return {}; },
   ticket: async b => { const s = shops.find(s => s.id === b.project), title = line(b.title, 200), kind = (KINDS as readonly string[]).includes(b.kind) ? b.kind as Kind : "development", where = b.where === "cloud" ? "cloud" as const : "here" as const, ticket = line(b.ticket, 40), url = /^https:\/\/\S+$/.test(b.url ?? "") ? String(b.url).slice(0, 500) : undefined;
     need(s, "Choose a project"); need(title, "Say in a few words what you want"); need(!ticket || /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(ticket), "A ticket number has only letters, digits, dots and dashes"); need(where === "here" || s.github, "Only a project on GitHub can run in the cloud");

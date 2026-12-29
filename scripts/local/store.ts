@@ -7,12 +7,14 @@ import { currentAgents, project } from "../../contracts/project.ts";
 import type { Summary } from "../../apps/explorer/src/source.ts";
 
 export const HOME = process.env.SHOWRUNNER_HOME || join(homedir(), ".showrunner"), ORG = "local";
-export interface Shop { id: string; name: string; folder: string; base: string; /** owner/name on GitHub */ github?: string }
+export interface Shop { id: string; name: string; folder: string; base: string; /** owner/name on GitHub */ github?: string;
+  /** settings files that the developer allowed to be copied; not there: not asked yet */ settings?: string[]; /** how it is installed, started and tested, as a ticket found out */ how?: string }
 export type Where = "here" | "cloud";
 export interface Ticket {
   workflow: string; ticket: string; title: string; text: string; project: string; kind: Kind; where: Where; url?: string; added: string;
   branch: string; folder: string; attempt: number; /** the agent's own conversation, to go on with it */ session?: string;
   /** what the agent said last, when it stopped before it was ready */ said?: string; /** the text for the pull request */ request?: string; pull?: string; started?: string; finished?: string; wants?: Want; /** the agent's process, while it is at work */ pid?: number;
+  /** how often it was cut off and went on by itself */ cut?: number;
 }
 /** Waits for its turn: from the beginning, or going on, perhaps with an answer. */
 export interface Want { fresh: boolean; words?: string }

@@ -99,6 +99,10 @@ Your browser opens the dashboard. The first time it shows what is still missing:
 3. **Watch or leave.** The page shows who works on what, what each reviewer tried and saw, and what was sent back. If the agent has a question, it stands on the ticket; you answer there and it goes on in the same conversation.
 4. **Push and open pull request.** Nothing is pushed before you press this. Merging stays with you.
 
+**A real project needs more than its code to run.**
+- **Settings files,** such as `.env`, are left out by Git, so a copy lacks them. With a project's first ticket Showrunner asks once which ones may be copied. It shows only their names, and marks those that look like a live system. The agent can read what is in them: choose only files for development. A file that Git would not ignore in the copy is never copied.
+- **How to install, start and test it** is written down by the first ticket that gets to the end, and given to every later one. Both are under Set-up, where you can change them.
+
 **What the agent does.** It writes the criteria, builds, runs your tests, starts your app and hands the change to fresh reviewers. What they return is repaired and judged again. The text of the pull request says what was seen, like this one, shortened from a real run on a small example app:
 
 ```
@@ -127,6 +131,7 @@ Choose **In the cloud** in a new ticket. The dashboard stays on your computer; a
 - **Nobody else can open the dashboard.** It listens only on this computer, needs the key in the address, and refuses requests from other websites.
 - **It sends nothing anywhere by itself.** Tickets, history and copies lie in `.showrunner` in your home folder. Your agent works with your own account, and every reviewer counts against its limits.
 - **The agent cannot push or merge** through the usual commands. That is a rail against mistakes, not a lock: protect your main branch on GitHub as well, where your plan allows it.
+- **An agent that is cut off goes on by itself,** twice at most. After that the ticket waits for you.
 - **Closing the window stops the agent.** The next start shows the ticket as on hold, and Resume goes on.
 - To remove it, delete `.showrunner` in your home folder, and `git worktree prune` in your repository.
 
