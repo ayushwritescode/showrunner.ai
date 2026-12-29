@@ -8,7 +8,7 @@ import type { Summary } from "../../apps/explorer/src/source.ts";
 
 export const HOME = process.env.SHOWRUNNER_HOME || join(homedir(), ".showrunner"), ORG = "local";
 export interface Shop { id: string; name: string; folder: string; base: string; /** owner/name on GitHub */ github?: string;
-  /** settings files that the developer allowed to be copied; not there: not asked yet */ settings?: string[]; /** how it is installed, started and tested, as a ticket found out */ how?: string }
+  /** settings files that the developer allowed to be copied; not there: not asked yet */ settings?: string[]; /** how it is installed, started and tested, as a ticket found out */ how?: string; /** the developer wrote that, so no ticket overwrites it */ own?: boolean }
 export type Where = "here" | "cloud";
 export interface Ticket {
   workflow: string; ticket: string; title: string; text: string; project: string; kind: Kind; where: Where; url?: string; added: string;

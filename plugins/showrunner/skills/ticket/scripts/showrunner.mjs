@@ -151,6 +151,15 @@ function check(base, sqlBuilders = []) {
   return found;
 }
 
+// scripts/local/reads.ts
+var TRACKERS = /clickup|jira|atlassian|linear|github|gitlab|asana|monday|notion|trello|shortcut|youtrack|azure|devops/i;
+var READS = /(^|[_-])(get|list|search|filter|find|read|fetch|query|view|info|whoami)([_-]|$)/i;
+var CHANGES = /(^|[_-])(create|update|delete|add|remove|send|set|merge|move|write|execute|run|attach|start|stop|post|edit|upload|archive|assign|close|resolve|transition|ask|share|invite)([_-]|$)/i;
+function onlyReads(name) {
+  const [, server = "", tool = ""] = /^mcp__(.+?)__(.+)$/.exec(name) ?? [], words3 = tool.replace(/([a-z0-9])([A-Z])/g, "$1_$2");
+  return TRACKERS.test(server) && READS.test(words3) && !CHANGES.test(words3);
+}
+
 // scripts/local/report.ts
 import { appendFileSync } from "node:fs";
 var file = process.env.SHOWRUNNER_OUTBOX;
@@ -397,6 +406,15 @@ ${no.map((x) => `  - ${x}`).join("\n")}` : "Ready for a pull request"].join("\n"
       rmSync(file2(), { force: true });
       console.log("Closed. The guard is off here");
       return 0;
+    case "reads": {
+      let ok = false;
+      try {
+        ok = onlyReads(String(JSON.parse(stdin())?.tool_name ?? ""));
+      } catch {
+      }
+      console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: ok ? "allow" : "deny", permissionDecisionReason: ok ? "It only reads" : "Here only reading in ticket systems is allowed" } }));
+      return 0;
+    }
     case "guard": {
       let why = null;
       try {

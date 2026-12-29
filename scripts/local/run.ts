@@ -99,7 +99,7 @@ const READY = "Checked and ready. Look at it, then open the pull request";
 /** The agent has ended. What counts is what the ticket tool says, not what the agent says about itself. */
 async function close(t: Ticket, j: Job, box: string, attempt: string, code: number | null, last: string, bad: string) {
   const stopped = j.stopped, ready = stopped ? { ok: false, out: "" } : await whetherReady(t, { SHOWRUNNER_OUTBOX: box, SHOWRUNNER_ATTEMPT: attempt }); gather(t, j, box); t.said = redact(last).slice(0, 8000) || undefined; delete t.pid; if (ready.ok) t.request = ready.out; keep(t);
-  const notes = join(t.folder, "evidence/project.md"), s = shops.find(s => s.id === t.project); if (ready.ok && s && existsSync(notes)) { const how = redact(readFileSync(notes, "utf8")).trim().slice(0, 4000); if (how) { s.how = how; keepShops(); } }
+  const notes = join(t.folder, "evidence/project.md"), s = shops.find(s => s.id === t.project); if (ready.ok && s && !s.own && existsSync(notes)) { const how = redact(readFileSync(notes, "utf8")).trim().slice(0, 4000); if (how) { s.how = how; keepShops(); } }
   // Ended without its last answer: something ended it from outside. It goes on where it was, but not for ever.
   const cut = !stopped && !ready.ok && !closing && j.begun && !j.answered && !!t.session && (t.cut ?? 0) < 2;
   if (tickets.get(t.workflow) === t && stateOf(t.workflow) !== "Cancelled") {
@@ -140,7 +140,8 @@ export async function shopAt(where: string): Promise<Omit<Shop, "id">> {
 export async function open(t: Ticket) {
   const s = shopOf(t); if (!t.request) throw new Error("The ticket is not ready"); if (!s.github) throw new Error("This project has no repository on GitHub. The branch is on this computer: " + t.branch);
   const at = existsSync(t.folder) ? t.folder : s.folder, push = await later("git", ["push", "--set-upstream", "origin", `refs/heads/${t.branch}:refs/heads/${t.branch}`], at, 180_000); if (!push.ok) throw new Error(`The push did not work: ${one(push.out)}`);
+  if (!(await later("gh", ["auth", "status", "--hostname", "github.com"], undefined, 20_000)).ok) return { url: `https://github.com/${s.github}/compare/${s.base}...${t.branch}?expand=1`, byHand: true }; // GitHub's own page does it as well
   const text = place(t.workflow, "request.md"); writeFileSync(text, t.request); const pr = await later("gh", ["pr", "create", "--repo", s.github, "--base", s.base, "--head", t.branch, "--title", t.title, "--body-file", text], at, 60_000), url = /https:\/\/github\.com\/\S+\/pull\/\d+/.exec(pr.out)?.[0];
-  if (!url) throw new Error(`The branch is pushed, but the pull request was not opened: ${one(pr.out)}`); opened(t, url); return url;
+  if (!url) throw new Error(`The branch is pushed, but the pull request was not opened: ${one(pr.out)}`); opened(t, url); return { url };
 }
 export function opened(t: Ticket, url: string) { t.pull = url; keep(t); const last = events.get(t.workflow)!.findLast(e => e.run); add(t.workflow, { type: "production_pr.opened", attempt: last?.attempt ?? `a${Math.max(1, t.attempt)}`, run: last?.run ?? "r1", data: { approval: "pending", url } }); }

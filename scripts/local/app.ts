@@ -3,6 +3,7 @@
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
+import { homedir } from "node:os";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { dirname, extname, join, normalize, sep } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -11,6 +12,7 @@ import type { Order } from "../../apps/explorer/src/source.ts";
 import { add, events, hear, HOME, keep, keepShops, make, place, say, shops, state, stateOf, summary, tickets, write, type Ticket } from "./store.ts";
 import { busy, hold, open, opened, output, PLUGIN, pump, recover, shopAt, stopAll, tidy, want } from "./run.ts";
 import { offers } from "./settings.ts";
+import { mine as ticketsOfMine, one } from "./trackers.ts";
 import { find, later, look, surroundings, terminal, TOOLS, type Tool } from "./tools.ts";
 
 const HERE = dirname(fileURLToPath(import.meta.url)), PAGE = process.env.SHOWRUNNER_PAGE || join(HERE, "page"), PORT = Number(process.env.SHOWRUNNER_PORT) || 5190;
@@ -41,16 +43,16 @@ if (process.argv[2] === "cloud") { // In a window of its own: Claude starts a se
 
 // ---- What the page may ask for
 function serve() {
-let tools: Tool[] = [], looked = 0, installing: { id: string; name: string; out: string; failed?: string } | null = null;
+let tools: Tool[] = [], looked = 0, installing: { id: string; name: string; out: string; failed?: string } | null = null, here: string | undefined;
 let looking: Promise<Tool[]> | null = null;
 const check = () => looking ??= look().then(l => { const was = JSON.stringify(tools); tools = l; looked = Date.now(); if (JSON.stringify(l) !== was) say("state", null); return l; }).finally(() => { looking = null; });
-const now = () => ({ projects: shops, tools, installing, busy: [...tickets.keys()].filter(busy), ready: tools.length > 0 && tools.filter(t => t.needed).every(t => t.installed && t.signedIn !== false) });
+const now = () => ({ projects: shops, here, tools, installing, busy: [...tickets.keys()].filter(busy), ready: tools.length > 0 && tools.filter(t => t.needed).every(t => t.installed && t.signedIn !== false) });
 const ticketOf = (b: any): Ticket => { const t = tickets.get(String(b.workflow ?? "")); need(t, "This ticket is not here"); return t; };
 const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
 
-async function setUp() { // Everything that is missing, one after another. A person pressed the button for it.
+async function setUp(all: boolean) { // What is missing, one after another, then the sign-in. A person pressed the button for it.
   need(!installing, "Something is being installed already");
-  for (const t of TOOLS) if (!find(t.id)) {
+  for (const t of TOOLS) if ((all || t.needed) && !find(t.id)) {
     if (!t.install || !find(t.install[0])) { installing = { id: t.id, name: t.name, out: "", failed: `This computer has no program that could install ${t.name}. Get it from ${t.site}, then press "Look again"` }; if (t.needed) { say("state", null); return; } installing = null; continue; }
     installing = { id: t.id, name: t.name, out: "" }; say("state", null); const r = await later(t.install[0], t.install[1], undefined, 600_000);
     if (!r.ok || !find(t.id)) { installing = { ...installing, failed: `${t.name} could not be installed. ${line(r.out.split("\n").slice(-6).join(" "), 500)}` }; if (t.needed) { say("state", null); return; } }
@@ -60,17 +62,22 @@ async function setUp() { // Everything that is missing, one after another. A per
 function signIn(id: string) { const t = TOOLS.find(t => t.id === id); need(t?.signIn && find(id), "Install it first"); need(terminal([fileURLToPath(import.meta.url), "sign-in", id]), `No window could be opened. Type this in a terminal: ${id} ${t.signIn.join(" ")}`);
   let n = 0; const wait = setInterval(async () => { if (++n > 60 || (await check()).find(x => x.id === id)?.signedIn) clearInterval(wait); }, 5000); wait.unref(); }
 
+const issue = (i: any) => ({ ticket: String(i.number), title: line(i.title, 200), text: text(i.body, 40_000), url: i.url, bug: !!i.labels?.some((l: any) => /bug/i.test(l.name)) });
+/** The repository in which somebody started Showrunner is the project they mean. */
+async function hereIs(folder: string) { try { await COMMANDS.project!({ folder }); } catch { /* not in a repository */ } }
 const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
   state: async () => { if (!tools.length) await check(); else if (Date.now() - looked > 60_000) void check(); return now(); },
   look: async () => { installing = null; await check(); return now(); },
-  setup: () => { void setUp().catch(() => {}); return {}; },
+  setup: b => { void setUp(b.all === true).catch(() => {}); return {}; },
   "sign-in": b => { signIn(String(b.id)); return {}; },
-  project: async b => { const f = text(b.folder, 1000).replace(/^"|"$/g, ""); need(f && existsSync(f), "This folder does not exist"); const s = await shopAt(f), old = shops.find(x => x.folder === s.folder); if (old) return old;
-    const base = s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project"; let id = base, n = 1; while (shops.some(x => x.id === id)) id = `${base}-${++n}`; const x = { id, ...s }; shops.push(x); keepShops(); say("state", null); return x; },
+  project: async b => { const f = text(b.folder, 1000).replace(/^"|"$/g, ""); need(f && existsSync(f), "This folder does not exist"); const s = await shopAt(f), old = shops.find(x => x.folder === s.folder); if (old) { here = old.id; say("state", null); return old; }
+    const base = s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project"; let id = base, n = 1; while (shops.some(x => x.id === id)) id = `${base}-${++n}`; const x = { id, ...s }; shops.push(x); here = id; keepShops(); say("state", null); return x; },
+  // Where this person used Claude Code before: only the names of folders are taken from its list.
+  folders: () => { try { const l = Object.keys(JSON.parse(readFileSync(join(process.env.CLAUDE_CONFIG_DIR || homedir(), ".claude.json"), "utf8")).projects ?? {}); return l.map(f => f.replace(/\\/g, "/")).filter((f, i, a) => a.indexOf(f) === i && existsSync(join(f, ".git")) && !shops.some(s => s.folder === f) && !join(f).startsWith(HOME)).slice(0, 30); } catch { return []; } },
   // Which settings files may go into the copies. Only names come and go here, never what is in a file.
   settings: async b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); const all = await offers(s.folder); if (b.files === undefined) return all;
     need(Array.isArray(b.files) && b.files.every((f: unknown) => all.some(o => o.name === f)), "Only files from the list can be copied"); s.settings = [...new Set<string>(b.files)]; keepShops(); say("state", null); return {}; },
-  how: b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); s.how = text(b.how, 4000); if (!s.how) delete s.how; keepShops(); say("state", null); return {}; },
+  how: b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); s.how = text(b.how, 4000); s.own = !!s.how; if (!s.how) delete s.how; keepShops(); say("state", null); return {}; },
   "drop-project": b => { const i = shops.findIndex(s => s.id === b.id); need(i >= 0, "This project is not here"); need(![...tickets.values()].some(t => t.project === b.id && !["Released", "Cancelled"].includes(stateOf(t.workflow))), "Finish or cancel its tickets first"); shops.splice(i, 1); keepShops(); say("state", null); return {}; },
   ticket: async b => { const s = shops.find(s => s.id === b.project), title = line(b.title, 200), kind = (KINDS as readonly string[]).includes(b.kind) ? b.kind as Kind : "development", where = b.where === "cloud" ? "cloud" as const : "here" as const, ticket = line(b.ticket, 40), url = /^https:\/\/\S+$/.test(b.url ?? "") ? String(b.url).slice(0, 500) : undefined;
     need(s, "Choose a project"); need(title, "Say in a few words what you want"); need(!ticket || /^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(ticket), "A ticket number has only letters, digits, dots and dashes"); need(where === "here" || s.github, "Only a project on GitHub can run in the cloud");
@@ -79,10 +86,14 @@ const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
   more: b => more(ticketOf(b)),
   press: async b => { const t = ticketOf(b), order = b.order as Order; if (order === "Hold") hold(t); else if (order === "Resume") await go(t, !t.session); else if (order === "Retry") await go(t, true); else if (order === "Cancel") { hold(t); state(t, "Cancelled", "Cancelled by you"); t.finished = new Date().toISOString(); keep(t); say("ticket", summary(t.workflow)); setTimeout(() => void tidy(t), 3000).unref(); } else throw new Error("Unknown"); return {}; },
   answer: b => { const t = ticketOf(b), words = text(b.words, 8000); need(words, "Write an answer first"); need(t.where === "here", "Answer in the session in the cloud"); want(t, !t.session, words); return {}; },
-  pull: async b => ({ url: await open(ticketOf(b)) }),
+  pull: async b => await open(ticketOf(b)),
   finish: b => { const t = ticketOf(b); need(!busy(t.workflow), "An agent is still at work on it"); state(t, "Released"); t.finished = new Date().toISOString(); keep(t); say("ticket", summary(t.workflow)); void tidy(t); return {}; },
   issues: async b => { const s = shops.find(s => s.id === b.project); need(s?.github, "This project has no repository on GitHub"); const r = await later("gh", ["issue", "list", "--repo", s.github, "--state", "open", "--limit", "50", "--json", "number,title,body,url,labels"], undefined, 30_000); need(r.ok, `GitHub did not answer: ${line(r.out, 200)}`);
-    return (JSON.parse(r.out) as any[]).map(i => ({ ticket: `#${i.number}`.slice(1), title: line(i.title, 200), text: text(i.body, 40_000), url: i.url, bug: i.labels?.some((l: any) => /bug/i.test(l.name)) })); },
+    return (JSON.parse(r.out) as any[]).map(issue); },
+  // Tickets through the connections that Claude Code has already. Only when a person asks for it.
+  mine: () => ticketsOfMine(),
+  read: async b => { const url = text(b.url, 500); need(/^https:\/\/\S+$/.test(url), "This is no address of a ticket"); const hub = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/issues\/(\d+)/.exec(url);
+    if (hub) { const r = await later("gh", ["issue", "view", hub[2]!, "--repo", hub[1]!, "--json", "number,title,body,url,labels"], undefined, 30_000); if (r.ok) return issue(JSON.parse(r.out)); } return one(url); },
   // Said by the window that starts the session.
   cloud: b => { const t = ticketOf(b); if (t.where !== "cloud" || stateOf(t.workflow) !== "Starting") return {}; if (b.ok === true) state(t, "Building", "Runs in the cloud. Follow it in Claude; the result comes back as a pull request"); else state(t, "Needs attention", "The session in the cloud was not started. Restart tries again"); return {}; },
   // Did the cloud bring something? Asked when a person presses the button, never by itself.
@@ -132,13 +143,12 @@ const server = createServer(async (q, r) => {
 });
 const address = `http://127.0.0.1:${PORT}/?key=${KEY}`;
 const show = () => { if (process.env.SHOWRUNNER_QUIET || process.argv.includes("--no-open")) return; const [f, a] = process.platform === "win32" ? ["rundll32.exe", ["url.dll,FileProtocolHandler", address]] as const : process.platform === "darwin" ? ["open", [address]] as const : ["xdg-open", [address]] as const; spawn(f, [...a], { stdio: "ignore", detached: true }).on("error", () => {}).unref(); };
-server.on("error", (e: NodeJS.ErrnoException) => { if (e.code !== "EADDRINUSE") throw e; console.log(`Showrunner is running already: ${address}`); show(); setTimeout(() => process.exit(0), 500); });
+server.on("error", (e: NodeJS.ErrnoException) => { if (e.code !== "EADDRINUSE") throw e; console.log(`Showrunner is running already: ${address}`); const from = `http://127.0.0.1:${PORT}`;
+  void fetch(`${from}/api/project`, { method: "POST", headers: { origin: from, cookie: `${COOKIE}=${KEY}`, "content-type": "application/json" }, body: JSON.stringify({ folder: process.cwd() }), signal: AbortSignal.timeout(20_000) }).catch(() => {}).then(() => { show(); setTimeout(() => process.exit(0), 500); }); });
 server.keepAliveTimeout = 70_000;
 server.listen(PORT, "127.0.0.1", async () => {
   if (!existsSync(join(PLUGIN, "skills/ticket/SKILL.md"))) console.error("The ticket skill is missing beside this app");
-  console.log(`Showrunner is running. It opens in your browser; if not, open this address:\n\n  ${address}\n\nKeep this window open while tickets run. Ctrl+C ends it.`); show(); void check(); await recover(); pump();
-  // Started inside a repository: that is the first project, without a question.
-  if (!shops.length) try { const s = await shopAt(process.cwd()); if (!shops.length) shops.push({ id: s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project", ...s }); keepShops(); say("state", null); } catch { /* not in a repository */ }
+  console.log(`Showrunner is running. It opens in your browser; if not, open this address:\n\n  ${address}\n\nKeep this window open while tickets run. Ctrl+C ends it.`); show(); void check(); await hereIs(process.cwd()); await recover(); pump();
 });
 for (const s of ["SIGINT", "SIGTERM", "SIGHUP"] as const) process.on(s, () => { console.log(`Showrunner ends (${s}). What was at work is on hold and can go on at the next start.`); stopAll(); setTimeout(() => process.exit(0), 1500); });
 }

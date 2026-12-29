@@ -12,6 +12,8 @@ export const PLUGIN = fileURLToPath(new URL("../../plugins/showrunner/", import.
 /** The agent: does what the ticket's text says, with the real ticket tool. */
 const AGENT = `import { execFileSync, spawn } from "node:child_process"; import { appendFileSync, existsSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
 const args = process.argv.slice(2), say = o => console.log(JSON.stringify(o)); if (args[0] === "--version") { console.log("9.9.9 (Claude Code)"); process.exit(0); } if (args[0] === "auth") { console.log('{"loggedIn":true}'); process.exit(0); }
+if (args.includes("--json-schema")) { appendFileSync(${JSON.stringify(join(top, "looks.jsonl"))}, JSON.stringify({ args, cwd: process.cwd() }) + "\\n"); const one = /Read this one/.test(args[1]), t = { ticket: "CU 86#x", title: "Own  orders", url: "https://app.example.com/t/86x", ...(one && { text: "Customers see all orders" }) }; // finds a ticket, and invents one
+  say({ type: "user", message: { content: [{ type: "tool_result", content: JSON.stringify([{ id: "86x", url: t.url }]) }] } }); say({ type: "result", subtype: "success", structured_output: { systems: ["ClickUp"], tickets: [t, { ticket: "NO-1", title: "Invented", url: "https://app.example.com/t/no1" }] } }); process.exit(0); }
 const words = readFileSync(0, "utf8"), again = args.includes("--resume"); appendFileSync(${JSON.stringify(join(top, "calls.jsonl"))}, JSON.stringify({ args, words, cwd: process.cwd(), nested: process.env.CLAUDECODE ?? null, files: [".env", ".env.production", "notes.txt", "node_modules"].filter(f => existsSync(f)) }) + "\\n");
 const run = (f, ...a) => execFileSync(f, a, { encoding: "utf8", stdio: ["ignore", "pipe", "inherit"] }), tool = (...a) => run(process.execPath, ${JSON.stringify(TOOL)}, ...a), git = (...a) => run("git", "-c", "user.name=T", "-c", "user.email=t@example.com", ...a), put = (n, v) => { mkdirSync("evidence", { recursive: true }); writeFileSync("evidence/" + n, JSON.stringify(v)); return "evidence/" + n; };
 if (/CRASH/.test(words)) { console.error("the agent fell over"); process.exit(3); }
@@ -47,5 +49,6 @@ export const ticket = async (title: string, more: object = {}) => (await call("t
 export const calls = () => readFileSync(join(top, "calls.jsonl"), "utf8").trim().split("\n").map(l => JSON.parse(l));
 /** The app is ended hard, as by a power failure, and started again. */
 export async function again() { app.kill("SIGKILL"); await new Promise(r => app.once("exit", r)); printed = ""; await begin(); }
+export const looks = () => readFileSync(join(top, "looks.jsonl"), "utf8").trim().split("\n").map(l => JSON.parse(l));
 export const printedKey = () => key;
 after(() => { app?.kill(); if (process.env.SHOW) console.error(printed.replace(/key=\S+/, "key=(hidden)")); });
