@@ -211,6 +211,9 @@ test("loaded older work: a readable list, a board, and a ticket without a sessio
     await page.goto("/?mode=import&org=o1&workflow=import-p1-101"); await expect(page.getByRole("list", { name: "From ticket to production" }).locator("[aria-current]")).toContainText("Production request");
     await expect(page.getByText("No agent has worked on this here yet")).toBeVisible(); await page.screenshot({ path: `test-results/ticket-${width}.png` });
   }
+  // The arrow of an Integrations row belongs to that row alone, not to every line of text.
+  await page.setViewportSize({ width: 1440, height: 900 }); await page.goto("/?mode=import&look=o1%2Fimport-p1-101"); await expect(page.locator(".peek header .line").first()).toBeVisible();
+  expect(await page.locator(".peek header .line").evaluateAll(l => l.map(e => getComputedStyle(e, "::after").content))).toEqual(["none", "none"]); await page.screenshot({ path: "test-results/peek.png" });
 });
 test("the story tells the same as the diagram, in words, and leads to it", async ({ page }) => {
   await page.goto(DEMO); await expect(page.getByRole("region", { name: "Diagram" })).toBeInViewport({ ratio: 0.3 }); await part(page, /^History/); const story = page.getByRole("region", { name: "Story" });
