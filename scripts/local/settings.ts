@@ -6,7 +6,7 @@ import { dirname, join, sep } from "node:path";
 import { later } from "./tools.ts";
 
 export interface Offer { name: string; /** its name speaks of a live system */ live: boolean }
-const LOOKS = /(^|\/)(\.env(\.[^/]+)?|[^/]+\.env|\.dev\.vars|appsettings(\.[^/]+)?\.json|local\.settings\.json|(settings|config|application|database|secrets?)([.-][^/]+)?\.(json|ya?ml|toml|ini|py|js|ts|properties)|[^/]+\.local(\.[^/.]+)?)$/i;
+const LOOKS = /(^|\/)(\.env(\.[^/]+)?|[^/]+\.env|\.dev\.vars|appsettings(\.[^/]+)?\.json|local\.settings\.json|(settings|config|application|database|secrets?)([.-][^/]+)?\.(json|ya?ml|toml|ini|py|js|ts|properties)|[^/]+\.local(\.[^/.]+)?|local\.[^/.]+)$/i;
 const NEVER = /(^|\/)(\.showrunner|\.git|\.claude|evidence)(\/|$)/i, LIVE = /(^|[^a-z])(prod(uction)?|live)([^a-z]|$)/i;
 const plain = (f: string) => { try { const s = lstatSync(f); return s.isFile() && s.size < 1_000_000; } catch { return false; } };
 

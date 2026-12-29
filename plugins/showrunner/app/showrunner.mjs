@@ -792,7 +792,7 @@ var look = () => Promise.all(TOOLS.map(async (t) => {
 }));
 
 // scripts/local/settings.ts
-var LOOKS = /(^|\/)(\.env(\.[^/]+)?|[^/]+\.env|\.dev\.vars|appsettings(\.[^/]+)?\.json|local\.settings\.json|(settings|config|application|database|secrets?)([.-][^/]+)?\.(json|ya?ml|toml|ini|py|js|ts|properties)|[^/]+\.local(\.[^/.]+)?)$/i;
+var LOOKS = /(^|\/)(\.env(\.[^/]+)?|[^/]+\.env|\.dev\.vars|appsettings(\.[^/]+)?\.json|local\.settings\.json|(settings|config|application|database|secrets?)([.-][^/]+)?\.(json|ya?ml|toml|ini|py|js|ts|properties)|[^/]+\.local(\.[^/.]+)?|local\.[^/.]+)$/i;
 var NEVER = /(^|\/)(\.showrunner|\.git|\.claude|evidence)(\/|$)/i;
 var LIVE = /(^|[^a-z])(prod(uction)?|live)([^a-z]|$)/i;
 var plain = (f) => {

@@ -31,7 +31,7 @@ const Wrong = ({ children }: { children: ReactNode }) => <p role="alert" classNa
 function Files({ offers, value, put }: { offers: Offer[]; value: string[] | null; put: (v: string[] | null) => void }) {
   const all = value ?? [];
   return <fieldset className="field"><legend>May these settings files go into the agent's copy?</legend>
-    <p><small>Git leaves them out, so the app may not start in the copy without them. The agent can read what is in them, also passwords and keys: choose only files for development. They stay on this computer, and this question comes once for each project.</small></p>
+    <p><small>Git leaves them out, so the app may not start in the copy without them. The agent can read what is in them, also passwords and keys, and what it reads goes to Claude: choose only files for development. This question comes once for each project.</small></p>
     {offers.map(o => <label className="tick" key={o.name}><input type="checkbox" checked={all.includes(o.name)} onChange={e => put(e.target.checked ? [...all, o.name] : all.filter(n => n !== o.name))} /><span><code>{o.name}</code>{o.live && <b> looks like a live system</b>}</span></label>)}
     <label className="tick"><input type="checkbox" checked={value !== null && !value.length} onChange={e => put(e.target.checked ? [] : null)} />None of them</label></fieldset>;
 }
