@@ -9,10 +9,10 @@ AI agents build a ticket, other agents who did not build it try the running app,
 [![Licence: Apache 2.0](https://img.shields.io/badge/licence-Apache_2.0-blue)](LICENSE)
 ![Node 22.18 or newer](https://img.shields.io/badge/node-%E2%89%A5_22.18-339933)
 ![Works with Claude Code](https://img.shields.io/badge/works_with-Claude_Code-d97757)
-![Works with Codex: first version](https://img.shields.io/badge/Codex-first_version-444)
+![Codex and Antigravity: to be built](https://img.shields.io/badge/Codex_and_Antigravity-to_be_built-444)
 ![Status: young](https://img.shields.io/badge/status-young-orange)
 
-[Demo](#try-the-demo) · [Local plugin](#showrunner-local-a-plugin-for-one-developer) · [Cloud for teams](#showrunner-cloud-for-a-whole-team) · [How it works](#how-it-works) · [Security](#security) · [Questions](#questions)
+[Demo](#try-the-demo) · [Local, for developers](#showrunner-local-for-individual-developers) · [Cloud, for teams](#showrunner-cloud-for-teams) · [How it works](#how-it-works) · [Security](#security) · [Questions](#questions)
 
 ![Demo with made-up tickets: the board, one ticket, its workflow and its evidence](docs/pictures/demo.gif)
 
@@ -20,10 +20,10 @@ AI agents build a ticket, other agents who did not build it try the running app,
 
 ## Contents
 - [Why](#why)
-- [Two ways to use it](#two-ways-to-use-it)
+- [Local or Cloud?](#local-or-cloud)
 - [Try the demo](#try-the-demo)
-- [Showrunner local: a plugin for one developer](#showrunner-local-a-plugin-for-one-developer)
-- [Showrunner cloud: for a whole team](#showrunner-cloud-for-a-whole-team)
+- [Showrunner Local: for individual developers](#showrunner-local-for-individual-developers)
+- [Showrunner Cloud: for teams](#showrunner-cloud-for-teams)
 - [Integrations](#integrations)
 - [How it works](#how-it-works)
 - [How it learns](#how-it-learns)
@@ -42,21 +42,27 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 - **Whoever built it does not judge it.** Fresh reviewers start without the builder's story, try every point and write down what they did and saw.
 - **Everything belongs to one commit.** Tests and verdicts for an older commit do not count.
 - **A person keeps the last word.** The agents are told never to release to production, and a guard refuses it.
-- **It gets better.** What one ticket taught is told to the next ones in the same project ([cloud only](#how-it-learns)).
+- **It gets better.** What one ticket taught is told to the next ones in the same project ([Cloud only](#how-it-learns)).
 
-## Two ways to use it
+## Local or Cloud?
+**You are a developer and work on your own tickets: take [Showrunner Local](#showrunner-local-for-individual-developers).** A plugin in your own agent, on your own computer. Nothing to host, nobody else to ask.
+
+**You are a team with a shared list of tickets: take [Showrunner Cloud](#showrunner-cloud-for-teams).** You host it once; then tickets are built, reviewed and brought to staging without anybody's computer.
 
 | | **Local** | **Cloud** |
 |---|---|---|
-| For | One developer, on their own computer | A team with a list of tickets |
-| What it is | A plugin for Claude Code and Codex | A dashboard and a server that you host yourself |
+| For | Individual developers | Teams |
+| Use it to | Build one ticket, or have a finished change reviewed | Work through a list of tickets, several projects and engineers at once |
+| What it is | A plugin for Claude Code. Codex and Antigravity: to be built | A dashboard and a server that you host yourself |
 | Starts | When you ask for it | By itself, when a ticket is queued in ClickUp |
+| Runs on | Your computer | Claude's cloud, under each engineer's own account |
+| Who sees it | Only you | The whole team, on the dashboard |
 | Ends with | A checked branch and the text for the pull request | The change tested on staging and an open production request |
-| Needs | Git, Node 20 and your agent | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Learns from earlier tickets | No | Yes, inside each project |
+| Needs | Git, Node 20 and your agent | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Ready in | Two commands | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
-They share the reviewers, the code rules and the guard, and do not get in each other's way.
+Both use the same kind of reviewers and the same code rules, and a person releases in both. They share no data: a developer in a team with Cloud can still use Local for their own work.
 
 ## Try the demo
 The dashboard with made-up tickets. It needs Git and Node 22.18 or newer. No account and no keys, and nothing you do in it leaves your computer.
@@ -77,21 +83,16 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 
 ![One ticket: returned by security, repaired, accepted](docs/pictures/workflows.png)
 
-## Showrunner local: a plugin for one developer
+## Showrunner Local: for individual developers
+One ticket at a time, on your own computer, started by you.
 
-It needs Git, Node 20 or newer, and Claude Code or Codex. Other agents are in development.
+It needs Git, Node 20 or newer, and Claude Code. **Codex and Antigravity: to be built.**
 
 ### Install
-**Claude Code**, inside a session:
+Inside a session of Claude Code:
 ```
 /plugin marketplace add ayushwritescode/showrunner.ai
 /plugin install showrunner@showrunner
-```
-
-**Codex**, in a terminal:
-```sh
-codex plugin marketplace add ayushwritescode/showrunner.ai
-codex plugin add showrunner@showrunner
 ```
 
 ### Use
@@ -99,7 +100,7 @@ Go into your repository and say what you want:
 ```
 /showrunner:ticket SHOP-12: a customer can open the order of another customer by its number
 ```
-In Codex, type `$` and choose the skill `ticket`, or ask for it in your own words.
+Your own words do as well.
 
 **What happens.** The agent writes the criteria, makes a branch, builds, runs your tests, starts your app and hands the change to fresh reviewers. What they return is repaired and judged again. At the end you get a text like this one, shortened from a real run on a small example app:
 
@@ -123,15 +124,24 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 - The guard is a rail against mistakes, not a lock. It reads commands, it can be got round, and a computer that takes longer than 30 seconds to answer lets the command through. Protect your main branch on GitHub as well, where your plan allows it.
 - The session that leads the ticket writes down what the reviewers answered. The tool checks that every point has an answer for this commit, not who gave it.
 - Every reviewer is an agent of its own and counts against your limits.
-- Codex asks you to trust the guard before it runs.
 
 ### Update or remove
-| | Claude Code | Codex |
-|---|---|---|
-| Update | `claude plugin marketplace update showrunner`, then `claude plugin update showrunner@showrunner`, then restart | `codex plugin marketplace upgrade showrunner` |
-| Remove | `claude plugin uninstall showrunner@showrunner` | `codex plugin remove showrunner@showrunner` |
+| | In a terminal |
+|---|---|
+| Update | `claude plugin marketplace update showrunner`, then `claude plugin update showrunner@showrunner`, then restart Claude Code |
+| Remove | `claude plugin uninstall showrunner@showrunner` |
 
-## Showrunner cloud: for a whole team
+### Only the reviewers
+You build in your own way and only want fresh eyes at the end? The plugin [Showrunner Reviewers](plugins/showrunner-reviewers/README.md) has the four reviewers without the rest: one tries every point on the running app, the others look at security, the database and AWS.
+
+```
+/plugin marketplace add ayushwritescode/showrunner.ai
+/plugin install showrunner-reviewers@showrunner
+```
+
+Then ask for an independent review of your branch, or type `/showrunner-reviewers:review`. Codex and Antigravity: to be built.
+
+## Showrunner Cloud: for teams
 You put a ticket into a list in ClickUp. Showrunner gives it to an engineer with free capacity and starts one Claude cloud session, which builds, reviews and tests it, brings it to staging, tests it there and opens the production request. The dashboard shows what happens and why.
 
 ### Before you use it
@@ -178,10 +188,10 @@ This repository holds the product and nothing about whoever uses it. What belong
 ## Integrations
 | For | Works today | Other providers |
 |---|---|---|
-| Tickets | ClickUp. The local plugin takes a ticket as plain text from anywhere | In development |
-| Code and production requests | GitHub. The local plugin works in any Git repository | In development |
-| Agents, cloud | Claude cloud sessions | In development |
-| Agents, local | Claude Code, and Codex in a first version | In development |
+| Tickets | ClickUp. Local takes a ticket as plain text from anywhere | In development |
+| Code and production requests | GitHub. Local works in any Git repository | In development |
+| Agents in Cloud | Claude cloud sessions | In development |
+| Agents in Local | Claude Code | Codex and Antigravity: to be built |
 | Alarms | Datadog and AWS CloudWatch | In development |
 | Replies under alarms | ClickUp chat | In development |
 | Database and server | Supabase, in your own project | In development |
@@ -207,7 +217,7 @@ flowchart LR
   P --> H
 ```
 
-In the cloud version these parts work together:
+In Cloud these parts work together:
 
 ```mermaid
 flowchart LR
@@ -226,17 +236,17 @@ flowchart LR
 - **A lost report is shown as missing,** never as finished.
 
 ## How it learns
-In the cloud version every ticket can teach the next one:
+In Cloud every ticket can teach the next one:
 
 1. **At the end every reviewer and the builder say what the ticket taught,** or that it taught nothing. The production request is not opened before they have answered.
 2. **A lesson has to rest on something that was found** in that very ticket. One that sounds like leave to look less closely is refused.
 3. **The next sessions of the same project get the lessons at their start:** the proven ones, and some new ones that take turns, so that each gets its chance.
 4. **What helps is confirmed and stays. What nobody confirms fades** after 90 days.
 
-Lessons never leave their project, are experience and never a rule, and can be switched off one by one ([Runbook](docs/Runbook.md)). The local plugin does not learn from earlier tickets.
+Lessons never leave their project, are experience and never a rule, and can be switched off one by one ([Runbook](docs/Runbook.md)). Local does not learn from earlier tickets.
 
 ## Security
-- **There is no shared server.** The local plugin connects to nothing. The cloud version talks only to the Supabase project that you set up yourself; no address is built in, and without one the page says "Not connected".
+- **There is no shared server.** Local connects to nothing. Cloud talks only to the Supabase project that you set up yourself; no address is built in, and without one the page says "Not connected".
 - **Keys** go into the encrypted vault of your own database, on the page Integrations. No function that a person may call gives one back.
 - **Each session has a key of its own,** for one ticket and one attempt. A session that may use another key can also read it, so give it only keys of a test system.
 - **People release to production.** The guard in the session is a rail, not a lock: protect your branches on GitHub too.
@@ -255,7 +265,7 @@ Read [Security](docs/Security.md) before you set it up. Found a weakness? Follow
 | The plugin says that something is still missing | It names what. After a new commit, tests and reviews count from the beginning |
 | A queued ticket does not start | Open **Integrations**: the top says what is missing. A free Supabase project pauses after a week without use |
 
-Everything about daily work with the cloud version is in the [Runbook](docs/Runbook.md).
+Everything about daily work with Cloud is in the [Runbook](docs/Runbook.md).
 
 ## Development
 You need Node 22.18 or newer, and Microsoft Edge for the page tests.
@@ -273,6 +283,7 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 | Folder | What |
 |---|---|
 | `plugins/showrunner` | The plugin: skill, reviewers, guard |
+| `plugins/showrunner-reviewers` | The reviewers alone, as a plugin of their own |
 | `scripts/local` | The source of the plugin's tool |
 | `apps/explorer` | The dashboard, and the page Integrations |
 | `automation` | Who gets which ticket, commands, connections, and the dispatcher that runs on Supabase |
@@ -285,22 +296,23 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 ## What is tested, and what is not
 | | State |
 |---|---|
-| Cloud version | In use on real tickets, at one organisation |
+| Cloud | In use on real tickets, at one organisation |
 | Learning by every role | New. Tested by programs, not yet seen on a real ticket |
-| Local plugin in Claude Code | A whole ticket and the guard, on Windows |
-| Local plugin in Codex | Only the installation so far, not a whole ticket |
-| Local plugin on macOS and Linux | Not tried yet |
+| Local in Claude Code | A whole ticket and the guard, on Windows |
+| Only the reviewers, in Claude Code | A real review on Windows, of a small example app with a planted gap. They found it |
+| Codex and Antigravity | To be built |
+| Local on macOS and Linux | Not tried yet |
 
 Showrunner is young and comes without any warranty. Names, commands and the database can still change.
 
 ## Questions
 **Does it replace code review by people?** No. It hands a person a change that was already tried, with what was seen. The person still decides.
 
-**Can I use only the plugin?** Yes. It needs no server, no ClickUp and no account besides your agent's.
+**Can I use only Local?** Yes. It needs no server, no ClickUp and no account besides your agent's.
 
-**What does it cost?** The software is free. The agents use your own Claude or Codex account, and several reviewers for each ticket use more than one agent would.
+**What does it cost?** The software is free. The agents use your own Claude account, and several reviewers for each ticket use more than one agent would.
 
-**Must it be ClickUp, GitHub and Claude?** For the cloud version yes, today. [Other providers](#integrations) are in development. The plugin takes a ticket as plain text from anywhere.
+**Must it be ClickUp, GitHub and Claude?** For Cloud yes, today. [Other providers](#integrations) are in development. The plugin takes a ticket as plain text from anywhere.
 
 **Can an agent release to production?** It is told not to, and the guard refuses it. That is no lock: a push with an engineer's own sign-in stays possible, unless GitHub protects the branch, which its free plan does not do for private repositories. More in [Security](docs/Security.md).
 

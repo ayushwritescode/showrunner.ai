@@ -6,6 +6,12 @@
       "source": { "source": "local", "path": "./plugins/showrunner" },
       "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
       "category": "Developer Tools"
+    },
+    {
+      "name": "showrunner-reviewers",
+      "source": { "source": "local", "path": "./plugins/showrunner-reviewers" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Developer Tools"
     }
   ]
 }

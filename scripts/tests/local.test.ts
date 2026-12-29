@@ -62,3 +62,10 @@ test("the plugin: both manifests agree, and every file the skill names is there"
   for (const f of readdirSync(join(PLUGIN, "agents"))) { const text = readFileSync(join(PLUGIN, "agents", f), "utf8"), role = readRole(f.slice(0, -3), text); assert.ok(role?.about, f); assert.doesNotMatch(text, /factory\.mjs|up\.sh/, f); assert.ok(skill.includes(f.slice(0, -3)), f); }
   assert.match(json("hooks/hooks.json").hooks.PreToolUse[0].hooks[0].command, /skills\/ticket\/scripts\/showrunner\.mjs" guard$/); assert.ok(existsSync(TOOL));
 });
+
+test("the reviewers alone: both manifests agree, the skill names each of them, and nothing leans on the other plugin", () => {
+  const pack = join(PLUGIN, "../showrunner-reviewers"), text = (f: string) => readFileSync(join(pack, f), "utf8"), a = JSON.parse(text(".claude-plugin/plugin.json")), b = JSON.parse(text("plugin.json")); assert.deepEqual([a.name, a.version, a.description], [b.name, b.version, b.description]);
+  const skill = text("skills/review/SKILL.md"); assert.match(skill, /^---\r?\nname: review\r?\ndescription: [^:\n]+\n---\r?\n/); assert.ok(existsSync(join(pack, "LICENSE")));
+  for (const f of readdirSync(join(pack, "agents"))) { const agent = text(`agents/${f}`); assert.ok(readRole(f.slice(0, -3), agent)?.about, f); assert.ok(skill.includes(`\`${f.slice(0, -3)}\``), f); assert.doesNotMatch(agent, /evidence\/|showrunner\.mjs|rule-ok/, f); assert.doesNotMatch(/^tools: .+$/m.exec(agent)![0], /Edit|Write/, f); }
+  assert.ok(JSON.parse(readFileSync(join(PLUGIN, "../../.claude-plugin/marketplace.json"), "utf8")).plugins.some((p: any) => p.name === a.name && existsSync(join(PLUGIN, "../..", p.source))));
+});

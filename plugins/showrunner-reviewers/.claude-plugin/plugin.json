@@ -1,0 +1,11 @@
+{
+  "name": "showrunner-reviewers",
+  "displayName": "Showrunner Reviewers",
+  "version": "0.1.0",
+  "description": "Independent reviewers for a finished change: one tries every point on the running app, others look at security, the database and AWS. They did not build it, and they change nothing.",
+  "author": { "name": "Showrunner" },
+  "homepage": "https://github.com/ayushwritescode/showrunner.ai/tree/main/plugins/showrunner-reviewers",
+  "repository": "https://github.com/ayushwritescode/showrunner.ai",
+  "license": "Apache-2.0",
+  "keywords": ["code review", "testing", "security", "database", "agents"]
+}

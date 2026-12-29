@@ -2,5 +2,6 @@
   "name": "showrunner",
   "owner": { "name": "Showrunner" },
   "description": "Tickets in, checked changes out",
-  "plugins": [{ "name": "showrunner", "source": "./plugins/showrunner", "description": "One ticket on your own computer, with criteria, tests and independent reviewers" }]
+  "plugins": [{ "name": "showrunner", "source": "./plugins/showrunner", "description": "One ticket on your own computer, with criteria, tests and independent reviewers" },
+    { "name": "showrunner-reviewers", "source": "./plugins/showrunner-reviewers", "description": "Only the independent reviewers: a finished change is tried on the running app, and judged for security, database and AWS" }]
 }

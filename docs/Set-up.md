@@ -1,5 +1,7 @@
 # Set-up
 
+This is for teams that host **Showrunner Cloud**. A developer who works alone needs none of it: take [Showrunner Local](../README.md#showrunner-local-for-individual-developers).
+
 One installation serves one organisation. An administrator does parts 1 to 3 once; the rest happens on the page **Integrations**. Keys are typed by a person into that page, never into a chat, a ticket or a repository.
 
 You need Claude, ClickUp, GitHub and Supabase; [other providers](../README.md#integrations) are in development. The free plans of GitHub and Supabase are enough to begin.

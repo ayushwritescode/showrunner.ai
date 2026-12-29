@@ -1,0 +1,7 @@
+{
+  "name": "showrunner-reviewers",
+  "version": "0.1.0",
+  "description": "Independent reviewers for a finished change: one tries every point on the running app, others look at security, the database and AWS. They did not build it, and they change nothing.",
+  "author": { "name": "Showrunner" },
+  "license": "Apache-2.0"
+}

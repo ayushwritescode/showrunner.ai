@@ -1,6 +1,6 @@
 # ClickUp
 
-ClickUp is the only source of tickets for the cloud version today. [Other providers](../README.md#integrations) are in development.
+ClickUp is the only source of tickets for Cloud today. [Other providers](../README.md#integrations) are in development.
 
 Field names must be exactly these. People change the first group; the factory writes the second.
 
