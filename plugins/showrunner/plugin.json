@@ -1,6 +1,6 @@
 {
   "name": "showrunner",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "One ticket on your own computer: criteria first, a change on its own branch, tests, then fresh reviewers who try the running app. Ready only when all of it belongs to the same commit.",
   "author": { "name": "Showrunner" },
   "license": "Apache-2.0"

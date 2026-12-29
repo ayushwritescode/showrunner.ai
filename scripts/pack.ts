@@ -14,7 +14,7 @@ const FILES = {
 export type Pack = keyof typeof FILES;
 export async function build(name: Pack): Promise<string> {
   const f = FILES[name];
-  const r = await esbuild.build({ entryPoints: [at(f.from)], bundle: true, write: false, charset: "utf8", legalComments: "none", banner: { js: `// Made by "npm run pack" from ${f.from}. Change that file, not this one.` }, ...f.options });
+  const r = await esbuild.build({ entryPoints: [at(f.from)], bundle: true, write: false, charset: "utf8", legalComments: "none", banner: { js: `${name === "app" ? "#!/usr/bin/env node\n" : ""}// Made by "npm run pack" from ${f.from}. Change that file, not this one.` }, ...f.options });
   return r.outputFiles[0]!.text + f.after;
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const name of (process.argv.slice(2).length ? process.argv.slice(2) : Object.keys(FILES)) as Pack[]) {

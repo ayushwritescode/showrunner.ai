@@ -25,12 +25,7 @@ export function find(name: string): Program | null {
 /** The surroundings of a program we start: ours, without the marks that say "you run inside another agent". */
 export const surroundings = (more: Record<string, string> = {}) => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT|CLAUDE_PLUGIN|SHOWRUNNER_)/i.test(k))) as Record<string, string>;
   const path = Object.keys(e).find(k => k.toUpperCase() === "PATH") ?? "PATH"; return { ...e, [path]: [e[path], ...ALSO].filter(Boolean).join(delimiter), ...more }; };
-export function ask(name: string, args: string[], cwd?: string, ms = 20_000): { ok: boolean; out: string } {
-  const p = find(name); if (!p) return { ok: false, out: `${name} is not installed` };
-  const r = spawnSync(p.file, [...p.first, ...args], { cwd, env: surroundings(), encoding: "utf8", timeout: ms, windowsHide: true, maxBuffer: 1 << 27 });
-  return { ok: r.status === 0, out: `${r.stdout ?? ""}${r.status === 0 ? "" : r.stderr ?? r.error?.message ?? ""}`.trim() };
-}
-/** The same without standing still meanwhile. */
+/** Runs a program to its end, without standing still meanwhile. */
 export const later = (name: string, args: string[], cwd?: string, ms = 60_000, more: Record<string, string> = {}) => new Promise<{ ok: boolean; out: string }>(done => {
   const p = find(name); if (!p) return done({ ok: false, out: `${name} is not installed` });
   const c = spawn(p.file, [...p.first, ...args], { cwd, env: surroundings(more), windowsHide: true, stdio: ["ignore", "pipe", "pipe"], timeout: ms }); let out = "", bad = "";
@@ -69,4 +64,4 @@ export const TOOLS: Known[] = [
     signIn: ["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"], signedIn: async () => (await later("gh", ["auth", "status", "--hostname", "github.com"], undefined, 20_000)).ok },
 ];
 export const look = (): Promise<Tool[]> => Promise.all(TOOLS.map(async t => { const installed = !!find(t.id), [v, signedIn] = installed ? await Promise.all([later(t.id, ["--version"], undefined, 20_000), t.signedIn?.()]) : [null, false];
-  return { id: t.id, name: t.name, why: t.why, needed: t.needed, installed: installed && !!v?.ok, ...(v?.ok && { version: /\d+\.\d+[\d.]*/.exec(v.out)?.[0] }), ...(t.signedIn && { signedIn: !!v?.ok && !!signedIn }), install: t.install ? [t.install[0], ...t.install[1]].join(" ") : t.site, ...(t.signIn && { signIn: [t.id, ...t.signIn].join(" ") }) }; }));
+  return { id: t.id, name: t.name, why: t.why, needed: t.needed, installed: installed && !!v?.ok, ...(v?.ok && { version: /\d+(?:\.\d+)+/.exec(v.out)?.[0] }), ...(t.signedIn && { signedIn: !!v?.ok && !!signedIn }), install: t.install ? [t.install[0], ...t.install[1]].join(" ") : t.site, ...(t.signIn && { signIn: [t.id, ...t.signIn].join(" ") }) }; }));

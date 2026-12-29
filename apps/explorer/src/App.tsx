@@ -108,7 +108,7 @@ export function App({ source, local }: { source: Source | null; local?: Local })
     </form>
     {error && <p role="alert" className="bad">{error}</p>}
   </Notice>;
-  const desk = source.desk ? orgs.find(o => o.may_connect) : undefined, ask = source.desk, may = (v: View) => (local ? HERE.includes(v) : v === "connect" ? !!desk : v !== "setup"), view = place.view && may(place.view) ? place.view : "workflows", inside = !!(place.org && place.workflow), row = rows?.find(r => r.org === place.org && r.workflow === place.workflow);
+  const desk = source.desk ? orgs.find(o => o.may_connect) : undefined, ask = source.desk, may = (v: View) => (local ? HERE.includes(v) : v === "connect" ? !!desk : v !== "setup"), first = !!local && rows?.length === 0, view = first ? "setup" : place.view && may(place.view) ? place.view : "workflows", inside = !!(place.org && place.workflow), row = rows?.find(r => r.org === place.org && r.workflow === place.workflow);
   const last = rows?.reduce((m, r) => (r.last_received > m ? r.last_received : m), "");
   // A filter on tickets hides the seats that have none of them.
   const narrow = !!(f.text || f.since || f.problems || place.queue || (f.stage && !board)), shown = narrow ? seats.filter(s => found.some(r => r.owner_id === s.id)) : seats.filter(s => (!f.owner || s.name === f.owner) && (!f.project || s.projects.includes(f.project)));
@@ -127,7 +127,7 @@ export function App({ source, local }: { source: Source | null; local?: Local })
     {error && <p role="alert" className="bar bad">Could not load the list: {error}</p>}
     {inside ? <Explorer key={`${place.org}/${place.workflow}`} source={source} names={names} own={own} row={row} steer={steer(place.org!)} place={place} go={go} back={{ name: VIEWS[view].name, go: () => go({ ...HOME }) }} extra={local && row && <local.Panel row={row} />} />
       : <main className="page"><header className="top"><div><h1>{VIEWS[view].name}</h1><p>{VIEWS[view].about}</p></div>{local && view !== "setup" && !!rows?.length && <local.NewTicket />}</header>
-        {local && (view === "setup" || rows?.length === 0) ? <local.SetUp /> : view === "connect" ? <Connect key={desk!.id} org={desk!} ask={ask!} now={now} /> : view === "roles" ? <Library list={library} pick={place.pick} set={pick => go({ pick })} /> : rows === null ? <p className="empty">Loading…</p> : !rows.length ? <p className="empty">No ticket has reported yet, or you have no access to a project.</p> : <>
+        {local && view === "setup" ? <local.SetUp /> : view === "connect" ? <Connect key={desk!.id} org={desk!} ask={ask!} now={now} /> : view === "roles" ? <Library list={library} pick={place.pick} set={pick => go({ pick })} /> : rows === null ? <p className="empty">Loading…</p> : !rows.length ? <p className="empty">No ticket has reported yet, or you have no access to a project.</p> : <>
           <Queues rows={rows} queue={place.queue} set={queue => go({ queue })} />
           <Filters rows={queue} names={names} f={f} set={setF} stages={!board}>{view === "workflows" && <Sorting rows={rows} o={order} set={o => go({ sort: o.sort, turned: o.turned || undefined }, false)} />}</Filters>
           {link === "offline" && <p className="bar warn">Offline: this may be out of date.</p>}

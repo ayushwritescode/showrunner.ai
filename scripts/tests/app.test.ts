@@ -23,7 +23,7 @@ else { say({ type: "assistant", message: { content: [{ type: "tool_use", name: "
   tool("start", put("ticket.json", { title: "Own orders", ticket: "SHOP-12", base: "main", criteria: [{ text: "Sees own orders" }, { text: "Sees no others", refuses: true }] }));
   const judge = (verdict, second, findings = []) => { tool("test", "node", "--version"); tool("review", "reviewer-tester"); tool("verdict", "reviewer-tester", put("v.json", { verdict, findings, seen: [{ id: "AC1", tried: "GET /orders", saw: "200", result: "met" }, { id: "AC2", tried: "GET /orders/9", saw: second === "met" ? "404" : "200", result: second }] })); };
   writeFileSync("orders.js", "export const orders = 1;\\n"); git("add", "orders.js"); git("commit", "-qm", "Own orders only"); if (/their/.test(words)) judge("returned", "unmet", ["Order 9 opens for everybody"]);
-  writeFileSync("orders.js", "export const orders = 2;\\n"); git("commit", "-qam", "Check the owner"); judge("accepted", "met"); say({ type: "result", subtype: "success", result: "First part" }); text("It is ready"); say({ type: "result", subtype: "success", result: "It is ready" }); }`;
+  writeFileSync("orders.js", "export const orders = 2;\\n"); git("commit", "-qam", "Check the owner"); judge("accepted", "met"); say({ type: "result", subtype: "success", result: "First part" }); text("It is ready"); say({ type: "result", subtype: "success", result: "It is ready" }); if (/their/.test(words)) setInterval(() => {}, 1000); }`;
 const GH = `import { appendFileSync, readFileSync } from "node:fs"; const a = process.argv.slice(2); if (a[0] === "--version") console.log("gh version 9.9.9"); else if (a[0] === "issue") console.log(JSON.stringify([{ number: 7, title: "Broken total", body: "It adds twice", url: "https://github.com/ann/shop/issues/7", labels: [{ name: "bug" }] }]));
 else if (a[1] === "create") { appendFileSync(${JSON.stringify(join(top, "pr.txt"))}, a.join(" ") + "\\n" + readFileSync(a[a.indexOf("--body-file") + 1], "utf8")); console.log("https://github.com/ann/shop/pull/5"); } else if (a[1] === "list") console.log("[]");`;
 mkdirSync(bin); for (const [name, code] of [["claude", AGENT], ["gh", GH]] as const) { writeFileSync(join(bin, `${name}.mjs`), code);
@@ -33,8 +33,8 @@ mkdirSync(shop); git(top, "init", "-q", "--bare", "-b", "main", far); git(shop, 
 git(shop, "config", `url.${far.replace(/\\/g, "/")}.insteadOf`, "https://github.com/ann/shop.git"); git(shop, "remote", "add", "origin", "https://github.com/ann/shop.git"); git(shop, "push", "-q", "origin", "main"); writeFileSync(join(shop, "mine.txt"), "not committed");
 
 let app: ChildProcess, key = "", printed = "";
-async function begin() { const { PATH, Path, ...env } = process.env; app = spawn(process.execPath, [APP], { cwd: shop, env: { ...env, PATH: `${bin}${delimiter}${PATH ?? Path}`, SHOWRUNNER_HOME: home, SHOWRUNNER_PORT: String(PORT), SHOWRUNNER_QUIET: "1", CLAUDECODE: "1" } });
-  app.stdout!.on("data", d => printed += d); app.stderr!.on("data", d => printed += d); await until(() => /\?key=(\S+)/.test(printed)); key = /\?key=(\S+)/.exec(printed)![1]!; }
+async function begin() { const { PATH, Path, ...env } = process.env; app = spawn(process.execPath, [APP], { cwd: shop, env: { ...env, PATH: `${bin}${delimiter}${PATH ?? Path}`, SHOWRUNNER_HOME: home, SHOWRUNNER_PORT: String(PORT), SHOWRUNNER_QUIET: "1", SHOWRUNNER_QUIET_SECONDS: "2", CLAUDECODE: "1" } });
+  app.on("exit", (c, s) => { printed += `\n[the app ended: ${c} ${s} ${new Date().toISOString()}]\n`; }); app.stdout!.on("data", d => printed += d); app.stderr!.on("data", d => printed += d); await until(() => /\?key=(\S+)/.test(printed)); key = /\?key=(\S+)/.exec(printed)![1]!; }
 async function until(f: () => unknown | Promise<unknown>, ms = 40_000) { const end = Date.now() + ms; for (;;) { if (await f()) return; if (Date.now() > end) throw new Error(`Waited in vain: ${f}\n${printed.slice(-1500)}`); await new Promise(r => setTimeout(r, 150)); } }
 const ask = (path: string, o: { method?: string; headers?: Record<string, string>; body?: unknown } = {}) => new Promise<{ code: number; text: string; headers: any }>((done, no) => { const r = request({ host: "127.0.0.1", port: PORT, path, method: o.method ?? "GET", headers: { host: `127.0.0.1:${PORT}`, ...o.headers } }, a => { let t = ""; a.on("data", d => t += d); a.on("end", () => done({ code: a.statusCode!, text: t, headers: a.headers })); }); r.on("error", no); r.end(o.body === undefined ? undefined : JSON.stringify(o.body)); });
 const mine = () => ({ cookie: `showrunner_${PORT}=${key}`, origin: `http://127.0.0.1:${PORT}`, "content-type": "application/json" });
@@ -42,7 +42,7 @@ const call = async (what: string, body: object = {}) => { const r = await ask(`/
 const row = async (w: string) => JSON.parse((await ask("/api/tickets", { headers: mine() })).text).find((r: any) => r.workflow === w), events = async (w: string) => JSON.parse((await ask(`/api/events?workflow=${w}&after=0`, { headers: mine() })).text) as any[];
 const ticket = async (title: string, more: object = {}) => (await call("ticket", { project: "shop", title, text: title, ...more })).workflow as string, at = (w: string, state: string) => until(async () => (await row(w)).state === state);
 const calls = () => readFileSync(join(top, "calls.jsonl"), "utf8").trim().split("\n").map(l => JSON.parse(l));
-after(() => { app?.kill(); });
+after(() => { app?.kill(); if (process.env.SHOW) console.error(printed.replace(/key=\S+/, "key=(hidden)")); });
 
 test("the packed app is the tested code", async () => assert.equal(readFileSync(APP, "utf8"), await build("app"), "npm run pack:local"));
 
@@ -56,7 +56,7 @@ test("only this person's browser gets in", async () => {
 });
 
 test("a typed ticket is built, returned, repaired and ready, and the developer's own folder stays as it was", async () => {
-  await until(async () => (await call("state")).ready); const s = await call("state"); assert.equal(s.projects[0].github, "ann/shop"); assert.equal(s.projects[0].base, "main");
+  await until(async () => { const s = await call("state"); return s.ready && s.projects.length; }); const s = await call("state"); assert.equal(s.projects[0].github, "ann/shop"); assert.equal(s.projects[0].base, "main");
   const w = await ticket("Customers see only \"their\" orders & nothing else %PATH%"); assert.match(w, /^wf-T-1-1$/); await at(w, "Production PR"); const l = await events(w), r = await row(w), m = await call("more", { workflow: w });
   assert.deepEqual(l.map(e => e.cursor), l.map((_, i) => i + 1)); assert.equal(r.incomplete, false); assert.equal(r.corrections, 1); assert.equal(r.attempt, 1);
   assert.deepEqual(l.filter(e => e.type === "node.finished").map(e => e.data.verdict), ["passed", "returned", "passed", "accepted"]); assert.ok(l.some(e => e.type === "finding.resolved")); assert.ok(l.some(e => e.type === "heartbeat"));
@@ -80,7 +80,7 @@ test("a crash is said, one ticket runs at a time, and stop ends everything that 
 
 test("after a restart nothing is lost, and what was at work says so", async () => {
   const w = await ticket("HANG again"); await until(async () => (await call("more", { workflow: w })).output.length); const before = (await events(w)).length, left = Number(readFileSync(join(top, "child.txt"), "utf8")); app.kill("SIGKILL"); await new Promise(r => app.once("exit", r)); printed = ""; await begin();
-  const r = await row(w); assert.equal(r.state, "On hold"); assert.match(r.reason, /was closed/); assert.throws(() => process.kill(left, 0), "the agent from before is ended"); assert.ok((await events(w)).length > before); assert.equal((await call("press", { workflow: w, order: "Cancel" })).code, 200); await at(w, "Cancelled");
+  await at(w, "On hold"); const r = await row(w); assert.match(r.reason, /was closed/); assert.throws(() => process.kill(left, 0), "the agent from before is ended"); assert.ok((await events(w)).length > before); assert.equal((await call("press", { workflow: w, order: "Cancel" })).code, 200); await at(w, "Cancelled");
 });
 
 test("what does not fit is refused, and an issue comes in from GitHub", async () => {
