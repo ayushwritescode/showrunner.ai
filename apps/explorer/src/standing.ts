@@ -9,7 +9,7 @@ export const WHO: Record<Who, { name: string; icon: Sign; about: string }> = {
   person: { name: "Needs a person", icon: "person", about: "Nothing goes on here until somebody decides or merges" },
   agents: { name: "Agents at work", icon: "build", about: "A team is building, testing or reviewing" },
   waiting: { name: "In line", icon: "wait", about: "Waits for a team or for staging" },
-  hold: { name: "On hold", icon: "hold", about: "Drafts, and work that somebody stopped" },
+  hold: { name: "On hold", icon: "hold", about: "Drafts, work that somebody stopped, and work that went quiet" },
   done: { name: "Finished", icon: "check", about: "Live, or cancelled" },
 };
 export const STEPS: { name: string; icon: Sign }[] = [
@@ -28,7 +28,7 @@ export const QUEUES: { key: Kind; name: string; one: string; icon: Sign }[] = [
 export const queueOf = (r: Pick<Summary, "kind">) => QUEUES.find(q => q.key === r.kind) ?? QUEUES[0]!;
 export interface Standing { who: Who; stage: Stage; step?: number; now: string; next?: string; problem?: boolean }
 
-type Known = Pick<Summary, "state" | "attempt" | "role" | "activity" | "active">;
+type Known = Pick<Summary, "state" | "attempt" | "role" | "activity" | "active" | "quiet">;
 const PLACE: Record<State | "In triage", Omit<Standing, "stage"> & { stage?: Stage }> = {
   "In triage": { who: "person", stage: "triage", now: "Nobody has looked at it yet", next: "Somebody gives it to a team" },
   Queued: { who: "waiting", step: 0, now: "Waits for a free team", next: "A team builds it" },
@@ -47,12 +47,16 @@ const PLACE: Record<State | "In triage", Omit<Standing, "stage"> & { stage?: Sta
 /** A machine's own note, such as "reviewer-tester finished", tells a reader nothing. */
 const said = (a?: string | null) => (a && !/^[a-z0-9-]+ (started|finished)$/.test(a) ? a : undefined);
 export function standing(r: Known): Standing {
+  if (r.quiet) return { who: "hold", stage: "hold", now: "Went quiet, and nobody said how it ended", next: "Somebody reads the ticket" };
   const activity = said(r.activity);
   const p = PLACE[r.state as State] ?? { who: "waiting" as const, step: 0, now: r.state }, s: Standing = { ...p, stage: p.stage ?? `s${p.step ?? 0}` as Stage };
   if (s.who === "agents" && r.active && (activity || r.role)) return { ...s, now: r.role && activity && activity !== r.role ? `${r.role}: ${activity}` : `${r.role ?? activity} is at work` };
   if (s.problem && !r.attempt) return { ...s, now: "Somebody has to decide" };
   return s.step === undefined && r.attempt > 0 ? { ...s, step: 1 } : s;
 }
+/** A session that the factory did not start has nobody who reports its end. After five silent hours it is no longer at work, and still not finished. */
+export const quiet = (r: Summary, now: number): Summary =>
+  r.active && !r.workflow.startsWith("wf-") && standing(r).who === "agents" && now - Date.parse(r.last_received) > 5 * 3_600_000 ? { ...r, active: false, quiet: true } : r;
 /** Shown on staging: the trusted check says so, or the newest staging tester accepted it. */
 export const onStaging = (w: Workflow) => !!w.stagingVerified || w.nodes.findLast(n => /^staging tester$/i.test(n.logical) && n.verdict)?.verdict === "accepted";
 /** Which steps the history really shows. A later state alone does not prove the earlier ones. */

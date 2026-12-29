@@ -13,6 +13,7 @@
 | "A person has to agree to a database change first", or a change to sign-in | The session stops there on purpose, and nobody goes on by itself. Better keep such tickets out of Delivery and work them by hand. If one got there: whoever has to agree does so, a person merges the open request into staging, tests it and opens the production request. Tick Session stopped and give Cancel, so that the place is free: branch and request stay |
 | Nothing happens at all | A free Supabase project is paused after a week without use; open it. Then look at the logs of the function `dispatch` |
 | No news for over 5 minutes | It means only that nothing arrived. Open the session. Never treat it as finished |
+| On hold: Went quiet, and nobody said how it ended | A session that the factory did not start, silent for five hours. Read the ticket. Never treat it as finished |
 | Incomplete history | Some reports were lost. The work itself is judged by GitHub, so go on, but do not use the picture as proof |
 | The session is stuck (the same fault came back after a second approach, or six correction rounds did not settle it) | Read the open findings in the explorer, then decide: repair by hand, change the scope, or Cancel |
 | Scope changed during the work | Set Approved scope, then Resume. Tests made for the old scope no longer count |
