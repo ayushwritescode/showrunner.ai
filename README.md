@@ -12,11 +12,27 @@ AI agents build a ticket, other agents who did not build it try the running app,
 ![Works with Codex: first version](https://img.shields.io/badge/Codex-first_version-444)
 ![Status: young](https://img.shields.io/badge/status-young-orange)
 
-[Try the demo](#try-the-demo) · [Plugin for one developer](#showrunner-local-a-plugin-for-one-developer) · [For a whole team](#showrunner-cloud-for-a-whole-team) · [How it works](#how-it-works) · [Questions](#questions)
+[Demo](#try-the-demo) · [Local plugin](#showrunner-local-a-plugin-for-one-developer) · [Cloud for teams](#showrunner-cloud-for-a-whole-team) · [How it works](#how-it-works) · [Security](#security) · [Questions](#questions)
 
 ![Demo with made-up tickets: the board, one ticket, its workflow and its evidence](docs/pictures/demo.gif)
 
 </div>
+
+## Contents
+- [Why](#why)
+- [Two ways to use it](#two-ways-to-use-it)
+- [Try the demo](#try-the-demo)
+- [Showrunner local: a plugin for one developer](#showrunner-local-a-plugin-for-one-developer)
+- [Showrunner cloud: for a whole team](#showrunner-cloud-for-a-whole-team)
+- [How it works](#how-it-works)
+- [How it learns](#how-it-learns)
+- [Security](#security)
+- [When something does not work](#when-something-does-not-work)
+- [Development](#development)
+- [What is tested, and what is not](#what-is-tested-and-what-is-not)
+- [Questions](#questions)
+- [Contributing](#contributing)
+- [Licence](#licence)
 
 ## Why
 An agent that writes code also likes to say that it works. Showrunner does not take its word for it:
@@ -24,7 +40,8 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 - **Criteria first.** Each ticket begins with points that can be tried on the running app, and at least one that must be refused.
 - **Whoever built it does not judge it.** Fresh reviewers start without the builder's story, try every point and write down what they did and saw.
 - **Everything belongs to one commit.** Tests and verdicts for an older commit do not count.
-- **A person keeps the last word.** The agents never release to production.
+- **A person keeps the last word.** The agents are told never to release to production, and a guard refuses it.
+- **It gets better.** What one ticket taught is told to the next ones in the same project ([cloud only](#how-it-learns)).
 
 ## Two ways to use it
 
@@ -35,14 +52,15 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | Starts | When you ask for it | By itself, when a ticket is queued in ClickUp |
 | Ends with | A checked branch and the text for the pull request | The change tested on staging and an open production request |
 | Needs | Git, Node 20 and your agent | Claude with cloud sessions, ClickUp, GitHub, Supabase |
+| Learns from earlier tickets | No | Yes, inside each project |
 | Ready in | Two commands | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
 They share the reviewers, the code rules and the guard, and do not get in each other's way.
 
 ## Try the demo
-The dashboard with made-up tickets. No account, no keys, nothing leaves your computer.
+The dashboard with made-up tickets. It needs Git and Node 22.18 or newer. No account and no keys, and nothing you do in it leaves your computer.
 
-```
+```sh
 git clone https://github.com/ayushwritescode/showrunner.ai.git
 cd showrunner.ai
 npm install
@@ -60,6 +78,9 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 
 ## Showrunner local: a plugin for one developer
 
+It needs Git, Node 20 or newer, and Claude Code or Codex.
+
+### Install
 **Claude Code**, inside a session:
 ```
 /plugin marketplace add ayushwritescode/showrunner.ai
@@ -67,12 +88,13 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 ```
 
 **Codex**, in a terminal:
-```
+```sh
 codex plugin marketplace add ayushwritescode/showrunner.ai
 codex plugin add showrunner@showrunner
 ```
 
-Then go into your repository and say what you want:
+### Use
+Go into your repository and say what you want:
 ```
 /showrunner:ticket SHOP-12: a customer can open the order of another customer by its number
 ```
@@ -95,14 +117,18 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 
 **The guard.** While a ticket is open, the agent can push only the ticket's own branch and cannot merge. Without an open ticket the plugin stays out of your way.
 
-**Good to know**
+### Good to know
 - Nothing is sent anywhere by the plugin itself. Its notes lie in the git folder of your repository and in `evidence/`, which git ignores there.
 - The guard is a rail against mistakes, not a lock. It reads commands, it can be got round, and a computer that takes longer than 30 seconds to answer lets the command through. Protect your main branch on GitHub as well, where your plan allows it.
 - The session that leads the ticket writes down what the reviewers answered. The tool checks that every point has an answer for this commit, not who gave it.
 - Every reviewer is an agent of its own and counts against your limits.
-- **Tested:** a whole ticket and the guard in Claude Code on Windows. **Not tested yet:** a whole ticket in Codex, where so far only the installation was tried. Codex asks you to trust the guard before it runs.
+- Codex asks you to trust the guard before it runs.
 
-To try a change of the plugin itself: `claude --plugin-dir ./plugins/showrunner`.
+### Update or remove
+| | Claude Code | Codex |
+|---|---|---|
+| Update | `claude plugin marketplace update showrunner`, then `claude plugin update showrunner@showrunner`, then restart | `codex plugin marketplace upgrade showrunner` |
+| Remove | `claude plugin uninstall showrunner@showrunner` | `codex plugin remove showrunner@showrunner` |
 
 ## Showrunner cloud: for a whole team
 You put a ticket into a list in ClickUp. Showrunner gives it to an engineer with free capacity and starts one Claude cloud session, which builds, reviews and tests it, brings it to staging, tests it there and opens the production request. The dashboard shows what happens and why.
@@ -116,17 +142,28 @@ You put a ticket into a list in ClickUp. Showrunner gives it to an engineer with
 ### Set it up
 | Step | What | Guide |
 |---|---|---|
-| 1 | A Supabase project with the database and two functions | [Set-up, part 1](docs/Set-up.md) |
-| 2 | Your organisation and its first person | [Set-up, part 2](docs/Set-up.md) |
-| 3 | The page, on any web host or your own AWS account | [Set-up, part 3](docs/Set-up.md) |
-| 4 | A private repository with your house rules and how each app starts | [Set-up, part 4](docs/Set-up.md) |
+| 1 | A Supabase project with the database and two functions | [Database and services](docs/Set-up.md#1-database-and-services) |
+| 2 | Your organisation and its first person | [The organisation](docs/Set-up.md#2-the-organisation-and-its-first-person) |
+| 3 | The page, on any web host or your own AWS account | [The page](docs/Set-up.md#3-the-page) |
+| 4 | A private repository with your house rules and how each app starts | [Your shared repository](docs/Set-up.md#4-your-shared-repository) |
 | 5 | Lists, statuses and fields in ClickUp | [ClickUp](docs/ClickUp.md) |
-| 6 | Connect everything on the page Integrations, then switch on | [Set-up, part 6](docs/Set-up.md) |
-| 7 | One small ticket that is easy to undo, watched to the end | [Set-up, part 8](docs/Set-up.md) |
+| 6 | Connect everything on the page Integrations, then switch on | [Integrations](docs/Set-up.md#6-integrations) |
+| 7 | Show your roles, skills and rules on the dashboard | [Roles, skills and rules](docs/Set-up.md#7-roles-skills-and-rules-on-the-dashboard) |
+| 8 | One small ticket that is easy to undo, watched to the end | [Try before you rely on it](docs/Set-up.md#8-try-before-you-rely-on-it) |
 
 ![Integrations: what is connected and what is missing](docs/pictures/integrations.png)
 
 Daily work, and what to do when something stops: [Runbook](docs/Runbook.md).
+
+### Settings of the page
+Copy `apps/explorer/.env.example` to `apps/explorer/.env.local`. These values are public by design; the access rules of the database protect the data. Every real key goes into the page **Integrations** and never into a file.
+
+| Name | What | Needed |
+|---|---|---|
+| `VITE_SUPABASE_URL` | The address of your Supabase project | Yes |
+| `VITE_SUPABASE_KEY` | Its publishable key, never the secret one | Yes |
+| `VITE_SIGN_IN` | How people sign in: `email`, `azure`, `google` or `github` | Yes |
+| `VITE_AWS_TEMPLATE` | Where the file for AWS alarms lies in your own S3 | Only for AWS alarms in one click |
 
 ### One installation for each organisation
 This repository holds the product and nothing about whoever uses it. What belongs to an organisation lies in three places, none of them here:
@@ -155,6 +192,68 @@ flowchart LR
   P --> H
 ```
 
+In the cloud version these parts work together:
+
+```mermaid
+flowchart LR
+  CU[ClickUp<br/>tickets] <--> D[Dispatcher<br/>Supabase function]
+  D -- starts --> CS[Claude cloud session<br/>one for each ticket]
+  CS -- branch, staging,<br/>production request --> GH[GitHub]
+  GH -- merged or declined --> D
+  CS -- reports --> E[Intake<br/>Supabase function]
+  E --> DB[(Database)]
+  D <--> DB
+  DB --> UI[Dashboard]
+```
+
+- **Whether work is finished is decided by facts, not by a report.** Tests, verdicts and staging must all belong to the same commit.
+- **Nothing asks around in circles.** ClickUp, GitHub and the alarms send their news; fixed code takes it in, and an agent runs only when there is work.
+- **A lost report is shown as missing,** never as finished.
+
+## How it learns
+In the cloud version every ticket can teach the next one:
+
+1. **At the end every reviewer and the builder say what the ticket taught,** or that it taught nothing. The production request is not opened before they have answered.
+2. **A lesson has to rest on something that was found** in that very ticket. One that sounds like leave to look less closely is refused.
+3. **The next sessions of the same project get the lessons at their start:** the proven ones, and some new ones that take turns, so that each gets its chance.
+4. **What helps is confirmed and stays. What nobody confirms fades** after 90 days.
+
+Lessons never leave their project, are experience and never a rule, and can be switched off one by one ([Runbook](docs/Runbook.md)). The local plugin does not learn from earlier tickets.
+
+## Security
+- **Keys** go into the encrypted vault of your own database, on the page Integrations. No function that a person may call gives one back.
+- **Each session has a key of its own,** for one ticket and one attempt. A session that may use another key can also read it, so give it only keys of a test system.
+- **People release to production.** The guard in the session is a rail, not a lock: protect your branches on GitHub too.
+- **What it does not protect against** is written down as well.
+
+Read [Security](docs/Security.md) before you set it up. Found a weakness? Follow [SECURITY.md](SECURITY.md) and do not open a public issue.
+
+## When something does not work
+| What you see | What to do |
+|---|---|
+| The demo does not start, or a syntax error in a `.ts` file | Look at `node --version`: it has to be 22.18 or newer |
+| "Port 5191 is already in use" | An earlier demo still runs. Stop it, then start again |
+| The page says "Not connected" | `apps/explorer/.env.local` is missing or empty. For a look without a set-up use `npm run demo` |
+| The page tests find no browser | They use Microsoft Edge. Set `FACTORY_BROWSER=chrome` to use Chrome |
+| The plugin refuses a push or a merge | While a ticket is open only its own branch may be pushed. Ask the agent for the status of the ticket, or to close it |
+| The plugin says that something is still missing | It names what. After a new commit, tests and reviews count from the beginning |
+| A queued ticket does not start | Open **Integrations**: the top says what is missing. A free Supabase project pauses after a week without use |
+
+Everything about daily work with the cloud version is in the [Runbook](docs/Runbook.md).
+
+## Development
+You need Node 22.18 or newer, and Microsoft Edge for the page tests.
+
+```
+npm run demo           the dashboard with made-up tickets
+npm test               all tests, with a throw-away database, and the check for keys and names
+npm run test:browser   the dashboard in Edge
+npm run fixtures       the same page with the odd tickets that the tests use
+npm run dev            the real dashboard, http://127.0.0.1:5180 ("Not connected" until it is set up)
+npm run build          into apps/explorer/dist, plain files for any web host
+npm run pack           renews the packed files for Supabase, the cloud session and the plugin
+```
+
 | Folder | What |
 |---|---|
 | `plugins/showrunner` | The plugin: skill, reviewers, guard |
@@ -167,16 +266,16 @@ flowchart LR
 | `templates/claude` | What an organisation copies into its shared repository: prompt, reviewers, hooks, scripts |
 | `hosting` | The dashboard on your own AWS account, if you want that |
 
-## Commands
-```
-npm run demo           the dashboard with made-up tickets
-npm test               all tests, with a throw-away database, and the check for keys and names
-npm run test:browser   the dashboard in Edge
-npm run fixtures       the same page with the odd tickets that the tests use
-npm run dev            the real dashboard, http://127.0.0.1:5180 ("Not connected" until it is set up)
-npm run build          into apps/explorer/dist, plain files for any web host
-npm run pack           renews the packed files for Supabase, the cloud session and the plugin
-```
+## What is tested, and what is not
+| | State |
+|---|---|
+| Cloud version | In use on real tickets, at one organisation |
+| Learning by every role | New. Tested by programs, not yet seen on a real ticket |
+| Local plugin in Claude Code | A whole ticket and the guard, on Windows |
+| Local plugin in Codex | Only the installation so far, not a whole ticket |
+| Local plugin on macOS and Linux | Not tried yet |
+
+Showrunner is young and comes without any warranty. Names, commands and the database can still change.
 
 ## Questions
 **Does it replace code review by people?** No. It hands a person a change that was already tried, with what was seen. The person still decides.
@@ -189,8 +288,8 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 
 **Can an agent release to production?** It is told not to, and the guard refuses it. That is no lock: a push with an engineer's own sign-in stays possible, unless GitHub protects the branch, which its free plan does not do for private repositories. More in [Security](docs/Security.md).
 
-## Contributing and security
-Ideas and repairs are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Found a weakness? Please follow [SECURITY.md](SECURITY.md) and do not open an issue.
+## Contributing
+Ideas and repairs are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) says how; for anything larger than a repair, please open an issue first. A weakness goes the private way of [SECURITY.md](SECURITY.md).
 
 ## Licence
 [Apache 2.0](LICENSE). An independent project, not made, supported or approved by Anthropic, OpenAI, ClickUp, GitHub, Supabase, Datadog or AWS. Their names and marks belong to them.
