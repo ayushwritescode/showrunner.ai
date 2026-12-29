@@ -35,7 +35,7 @@ test("what does not fit is refused, and an issue comes in from GitHub", async ()
 });
 
 test("tickets come through the connections that Claude has already, by reading only", async () => {
-  const r = await call("mine"); assert.deepEqual(r.systems, ["ClickUp"]); assert.deepEqual(r.tickets.map((t: any) => [t.ticket, t.title, t.text]), [["CU-86-x", "Own orders", ""]], "what no system answered is left out");
+  const r = await call("mine"); assert.deepEqual(r.systems, ["ClickUp"]); assert.deepEqual(r.tickets.map((t: any) => [t.ticket, t.title, t.text]), [["CU-86-x", "Own orders", ""]], "what no system answered is left out"); assert.equal(looks().length, 2, "an empty answer without connections is asked again");
   const t = await call("read", { url: "https://app.example.com/t/86x" }); assert.equal(t.text, "Customers see all orders"); assert.match((await call("read", { url: "javascript:x" })).error, /no address/);
   const { args, cwd } = looks()[0], after = (n: string) => args[args.indexOf(n) + 1]; assert.equal(after("--tools"), "ToolSearch"); assert.equal(after("--permission-prompts"), "none"); assert.equal(after("--setting-sources"), ""); assert.match(after("--settings"), /mcp__\.\*[^]*showrunner\.mjs[^]*reads/); assert.match(cwd, /reading$/);
 });

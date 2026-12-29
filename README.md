@@ -59,7 +59,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | Who sees it | Only you | The whole team, on the dashboard |
 | Ends with | A checked branch, and a pull request when you press the button | The change tested on staging and an open production request |
 | Learns from earlier tickets | No | Yes, inside each project |
-| Needs | Node 22.18 or newer. It installs the rest with you | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
+| Needs | Node 22.18 or newer, and Claude Code. It installs what is missing | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Ready in | One command | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
 Both use the same kind of reviewers and the same code rules, and a person releases in both. They share no data: a developer in a team with Cloud can still use Local for their own work.
@@ -91,10 +91,12 @@ It needs [Node](https://nodejs.org) 22.18 or newer. In a terminal, best in the f
 ```sh
 npx github:ayushwritescode/showrunner.ai
 ```
-Your browser opens the dashboard. The first time it shows what is still missing: **Git, Claude Code and, if you like, GitHub's program.** One button installs what is missing, another opens each sign-in at the service itself. Showrunner never sees a password. **Codex and Antigravity: to be built.**
+Your browser opens and asks **what should be built.** That is the whole set-up when Git and Claude Code are there. If one is missing, one button installs it and opens the sign-in at the service itself; Showrunner never sees a password. **Codex and Antigravity: to be built.**
+
+**Nothing is connected a second time.** Showrunner finds your tickets through the connections that your Claude already has.
 
 ### Use
-1. **New ticket.** Say in your own words what you want. A number is not needed; if your project is on GitHub you can take over an issue instead.
+1. **Say what you want,** in your own words. Or press **Find my open tickets**, or paste the link of a ticket: Claude reads it in ClickUp, Jira, Linear or whatever ticket system you have connected to it. It only reads there; every tool that could change something is refused.
 2. **Start.** The agent gets a copy of the code and a branch of its own, so the folder you work in stays as it is. Tickets run one after another.
 3. **Watch or leave.** The page shows who works on what, what each reviewer tried and saw, and what was sent back. If the agent has a question, it stands on the ticket; you answer there and it goes on in the same conversation.
 4. **Push and open pull request.** Nothing is pushed before you press this. Merging stays with you.
@@ -119,7 +121,7 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 **The reviewers.** `reviewer-tester` always; `security`, `dba` and `infra-aws` when the change touches their ground. A `planner` and a `builder` help with large tickets.
 
 ### What is a ticket, and what is not
-- **Only New ticket makes a ticket.** A chat that you have with Claude yourself never becomes one, and Showrunner does not read your chats.
+- **Only you make a ticket,** with Start or Save for later. A chat that you have with Claude yourself never becomes one, and Showrunner does not read your chats.
 - **The same number or issue is not taken twice** while its ticket is open. Go on with the one that is there: answer it, resume it or restart it. Each of these is a further run of the same ticket, with its history.
 - **Work that you began yourself,** in a chat or on a branch, cannot be taken over yet.
 
@@ -129,6 +131,7 @@ Choose **In the cloud** in a new ticket. The dashboard stays on your computer; a
 ### Good to know
 - **It runs commands without asking,** in its copy of your code but with your rights on this computer, as your agent does when you allow it. Read an issue that a stranger wrote before you start it.
 - **Nobody else can open the dashboard.** It listens only on this computer, needs the key in the address, and refuses requests from other websites.
+- **Finding tickets asks Claude,** so it counts a little against your limits and can take a minute. It happens only when you press the button. Issues on GitHub come at once, through GitHub's program.
 - **It sends nothing anywhere by itself.** Tickets, history and copies lie in `.showrunner` in your home folder. Your agent works with your own account, and every reviewer counts against its limits.
 - **The agent cannot push or merge** through the usual commands. That is a rail against mistakes, not a lock: protect your main branch on GitHub as well, where your plan allows it.
 - **An agent that is cut off goes on by itself,** twice at most. After that the ticket waits for you.
@@ -210,7 +213,7 @@ This repository holds the product and nothing about whoever uses it. What belong
 ## Integrations
 | For | Works today | Other providers |
 |---|---|---|
-| Tickets | ClickUp for Cloud. Local: typed in, or an issue from GitHub | In development |
+| Tickets | ClickUp for Cloud. Local: typed in, or read by Claude from the ticket systems you connected to it (tried with ClickUp), or an issue from GitHub | In development |
 | Code and production requests | GitHub. Local builds in any Git repository; its button for the pull request needs GitHub | In development |
 | Agents in Cloud | Claude cloud sessions | In development |
 | Agents in Local | Claude Code | Codex and Antigravity: to be built |
@@ -325,7 +328,8 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 | Cloud | In use on real tickets, at one organisation |
 | Learning by every role | New. Tested by programs, not yet seen on a real ticket |
 | Local, the app | New. A whole ticket with a real agent on Windows, on a small example app |
-| Local, settings files, notes on a project, going on after a cut | New. Tested by programs, not yet seen on a real ticket |
+| Local, settings files, going on after a cut | New. Seen with a real agent on Windows, on a small example app: it was ended by force and went on after two seconds |
+| Local, tickets through Claude's connections | New. Seen with ClickUp only |
 | Local, installing programs and opening sign-ins | Built, not yet tried on a computer where they are missing |
 | Local, a ticket in the cloud | Built, not yet tried on a whole ticket |
 | Local as a plugin | A whole ticket and the guard, on Windows |
