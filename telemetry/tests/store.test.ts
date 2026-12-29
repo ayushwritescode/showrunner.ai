@@ -228,3 +228,15 @@ test("every update and delete in a function names its rows, because Supabase's A
   assert.equal(bare("begin update a set b = (select 1 from c where d); end").length, 1); assert.equal(bare("delete from a where b; update a x set b = 1 where true").length, 0);
   assert.deepEqual(rows.flatMap(r => bare(r.body).map(s => `${r.name}: ${s.trim().slice(0, 120)}`)), []);
 });
+test("a session that the factory did not start names its ticket, in the list and on its page", async () => {
+  const e = { v: 1, id: "title-1", workflow: "abc123", attempt: "a1", source: "claude", seq: 1, at: "2026-12-29T00:00:00Z", type: "attempt.started", data: { ticket: "abc123", title: "Its own name" } };
+  assert.equal((await send(KEY.claude, [e])).body.events[0].status, "accepted");
+  assert.equal((await pool.query("select title from workflow_summaries where workflow='abc123'")).rows[0].title, "Its own name");
+  assert.equal(project(await load("abc123"))!.title, "Its own name");
+  // A later session on an old ticket takes the next number: it is at work again, and names it.
+  const next = (id: string, attempt: string, seq: number, type: string, data: object, more = {}) => ({ ...e, id, workflow: "old1", attempt, seq, type, data, ...more });
+  await send(KEY.claude, [next("old-1", "a1", 1, "attempt.started", { ticket: "old1" }), next("old-2", "a1", 2, "attempt.ended", { reason: "Finished" })]);
+  await send(KEY.claude, [next("old-3", "a2", 1, "attempt.started", { ticket: "old1", title: "Named later" }), next("old-4", "a2", 2, "run.started", { purpose: "staging" }, { run: "r1" })]);
+  assert.deepEqual((await pool.query("select title, active, state from workflow_summaries where workflow='old1'")).rows[0], { title: "Named later", active: true, state: "Building" });
+  assert.equal(project(await load("old1"))!.title, "Named later");
+});

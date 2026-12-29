@@ -14,7 +14,7 @@
     "test:browser": "playwright test",
     "pack": "node scripts/pack.ts",
     "fixtures": "vite --config tests/explorer/vite.config.ts",
-    "demo": "vite --config tests/explorer/vite.config.ts --open /?mode=demo",
+    "demo": "vite build --config tests/explorer/vite.config.ts --outDir ../../node_modules/.demo --emptyOutDir --logLevel error && vite preview --config tests/explorer/vite.config.ts --outDir ../../node_modules/.demo --port 5191 --open /?mode=demo",
     "clean": "node scripts/clean.ts"
   },
   "dependencies": {

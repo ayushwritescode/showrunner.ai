@@ -75,7 +75,7 @@ export function Explorer({ source, names, own, row, steer, place, go, back }: Pr
   const title = (id: string) => boxes.find(b => b.id === id)?.title ?? id;
   const notes = [link === "offline" && `Offline, last news ${new Date(w.lastReceived!).toLocaleTimeString()}`, stale && "No news for over 5 minutes",
     w.incomplete.length > 0 && `Incomplete: ${w.incomplete.join("; ")}`, error].filter(Boolean);
-  const cycles = w.attempts.filter(a => w.runs.some(r => r.attempt === a.id)), attempt = w.attempts.at(-1), sure = proven(w), at0 = standing({ state: w.state, attempt: w.attempts.length, active: w.active, role: w.nodes.findLast(n => n.status === "running")?.role, activity: w.lastActivity }),
+  const cycles = w.attempts.filter(a => w.runs.some(r => r.attempt === a.id)), attempt = w.attempts.at(-1), sure = proven(w), at0 = standing({ quiet: at === undefined && row?.quiet, state: w.state, attempt: w.attempts.length, active: w.active, role: w.nodes.findLast(n => n.status === "running")?.role, activity: w.lastActivity }),
     s = at0.who === "hold" || at0.problem ? { ...at0, step: Math.max(at0.step ?? 0, ...sure) } : at0; // stopped: as far as the history shows it came
   const out = (url: string | undefined, brand: "clickup" | "github" | "claude", name: string) => url?.startsWith("https://") && <a className="button" href={url} target="_blank" rel="noreferrer"><Brand name={brand} />{name}</a>;
   const open = (n: FactoryNode) => { setTab("work"); jump.node(n); }, decided = decisions(w).length;

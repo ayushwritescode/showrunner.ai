@@ -2,6 +2,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { told } from "../../apps/explorer/src/names.ts";
+import type { Summary } from "../../apps/explorer/src/source.ts";
+import { quiet, standing } from "../../apps/explorer/src/standing.ts";
 import { after, builds, gist, isJudge, more, own, reasons, roundOf, runEnd, standOf, whyCheck, whyRun } from "../../apps/explorer/src/sense.ts";
 import { picture } from "../../apps/explorer/src/view.ts";
 import type { FactoryEvent, StoredEvent } from "../events.ts";
@@ -102,4 +104,10 @@ test("on staging the second look follows the second deployment", () => {
 test("each run keeps its own reasons, although every session counts its findings from one", () => {
   const w = told(make([...silent, ["attempt.ended", "a1"], ["attempt.started", "a2"], begin("a2/r1", "implementation"), ...judge("a2/r1/review-1", "returned"), ["finding.raised", "a2/r1/review-1", { finding_id: "f-1", summary: "Something else." }]]))!;
   assert.equal(gist(w, key(w, "a1/r1/review-1")), "Half of the orders are lost."); assert.equal(gist(w, key(w, "a2/r1/review-1")), "Something else."); assert.equal(w.findings.length, 3);
+});
+
+test("a session that the factory did not start is no longer at work after five silent hours, and never finished", () => {
+  const row = { workflow: "abc123", state: "Starting", active: true, attempt: 1, last_received: "2026-12-29T00:00:00Z" } as Summary;
+  const at = (hours: number, r = row) => standing(quiet(r, Date.parse(r.last_received) + hours * 3_600_000)).who;
+  assert.deepEqual([at(4), at(6), at(6, { ...row, workflow: "wf-DEM-1-01" }), at(6, { ...row, state: "Production PR" })], ["agents", "hold", "agents", "person"]);
 });

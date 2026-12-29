@@ -9,7 +9,7 @@ export interface Summary {
   owner_id?: string | null; owner?: string | null; state: string; reason?: string | null; active: boolean; role?: string | null; activity?: string | null;
   attempt: number; run: number; corrections: number; failures: boolean; incomplete: boolean; environment?: string | null;
   added_at?: string | null; started_at?: string | null; finished_at?: string | null; last_received: string; cursor: number;
-  agents?: Agent[]; kind?: string;
+  agents?: Agent[]; kind?: string; /** set by this page, never by the store: see quiet() */ quiet?: boolean;
 }
 /** A ticket that no team has yet. */
 export interface Waiting { org: string; ticket: string; ref: string; title: string; project?: string | null; kind: string; url?: string | null; since: string }

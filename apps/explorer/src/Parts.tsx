@@ -50,7 +50,7 @@ export interface ListProps { rows: Summary[]; names: Record<string, string>; now
 export function Row({ r, names, now, open, day = "last_received", on }: { r: Summary; on?: boolean } & Omit<ListProps, "rows">) {
   const s = standing(r), stale = isStale(r, now), at = r[day];
   return <li className={`row ${s.stage}${on ? " on" : ""}`}>
-    <button className="ticket" aria-current={on || undefined} title={r.title} onClick={() => open(r)}><b>{r.title || "No title"}</b><span className="id">{r.ticket}</span></button>
+    <button className="ticket" aria-current={on || undefined} title={r.title} onClick={() => open(r)}><b>{r.title || r.ticket}</b>{r.title && <span className="id">{r.ticket}</span>}</button>
     <span className="at"><Pill s={s} />{s.step !== undefined && <span className="dots" role="img" aria-label={`Step ${s.step + 1} of ${STEPS.length}`}>{STEPS.map((x, i) => <i key={x.name} className={i < s.step! ? "past" : i === s.step ? "at" : ""} />)}</span>}</span>
     <span className={`doing${stale ? " stale" : ""}`}>{(r.active || r.attempt > 1) && r.attempt > 0 && <b>Run {r.attempt}</b>} {stale ? "No news for over 5 minutes" : s.now}</span>
     <span className="of">{r.kind && <Queue r={r} />}<Project id={r.project} names={names} /></span>

@@ -55,7 +55,7 @@ export function begin(text: string): State {
   mkdirSync(home(), { recursive: true }); rmSync(file("spool.jsonl"), { force: true }); for (const f of readdirSync(home())) if (f.startsWith("missed-")) rmSync(file(f), { force: true });
   const s: State = { ...(typeof p.project === "string" && { project: p.project }), run: p.run, workflow: p.workflow, attempt: p.attempt, ticket: p.ticket, scope: Number(p.scope), base: p.base, branch: p.branch, ...(typeof p.recoverFrom === "string" && { recoverFrom: p.recoverFrom }), vm: machine(), seq: 0, corrections: [], used: Number(p.correctionsUsed) || 0, lost: 0, beat: 0, now: "r1", roles: {}, reviews: {}, findings: {}, repo: code()?.top, heads: {}, ...(typeof p.report?.address === "string" && typeof p.report.key === "string" && { report: { address: p.report.address, key: p.report.key } }) };
   put("state.json", JSON.stringify(s));
-  report("attempt.started", { data: { ticket: s.ticket, vm: s.vm, scope: String(s.scope) } });
+  report("attempt.started", { data: { ticket: s.ticket, vm: s.vm, scope: String(s.scope), ...(typeof p.title === "string" && p.title && { title: p.title.slice(0, 200) }) } });
   return s;
 }
 

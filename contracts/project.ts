@@ -244,7 +244,7 @@ export function project(input: readonly StoredEvent[]): Workflow | null {
   if ([...nodes.values()].some(n => n.placeholder)) incomplete.push("A step is mentioned that was never announced");
   const start = events.find(e => e.type === "attempt.started");
   return {
-    id: events[0]!.workflow, ticket: queued?.data.ticket ?? start?.data.ticket ?? events[0]!.workflow, title: queued?.data.title ?? "",
+    id: events[0]!.workflow, ticket: queued?.data.ticket ?? start?.data.ticket ?? events[0]!.workflow, title: queued?.data.title ?? events.find(e => e.type === "attempt.started" && e.data.title)?.data.title ?? "",
     project: queued?.data.project, cycle: queued?.data.cycle ?? 1, previous: queued?.data.previous_workflow, ticketUrl: queued?.data.ticket_url, kind: queued?.data.kind,
     owner: owner?.data.name ?? current?.owner, ownerId: owner?.data.owner, state, reason: stated?.data.reason, attempts: attemptList, runs: order,
     nodes: [...nodes.values()].sort((a, b) => a.first - b.first), edges: [...edges.values()].sort((a, b) => a.first - b.first),
