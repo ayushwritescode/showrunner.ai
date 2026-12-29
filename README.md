@@ -132,7 +132,7 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 | Remove | `claude plugin uninstall showrunner@showrunner` |
 
 ### Only the reviewers
-You build in your own way and only want fresh eyes at the end? The plugin [Showrunner Reviewers](plugins/showrunner-reviewers/README.md) has the four reviewers without the rest: one tries every point on the running app, the others look at security, the database and AWS.
+You build in your own way and only want fresh eyes at the end? The plugin [Showrunner Reviewers](plugins/showrunner-reviewers/README.md) has the four reviewers without the rest: one tries every point on the running app, the others look at security, the database and AWS. It is also in Claude's plugin directory: search there for **Showrunner Reviewers**.
 
 ```
 /plugin marketplace add ayushwritescode/showrunner.ai
