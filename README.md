@@ -97,7 +97,7 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 
 **Good to know**
 - Nothing is sent anywhere by the plugin itself. Its notes lie in the git folder of your repository and in `evidence/`, which git ignores there.
-- The guard is a rail against mistakes, not a lock. It reads commands, it can be got round, and a computer that takes longer than 30 seconds to answer lets the command through. Protect your main branch on GitHub as well.
+- The guard is a rail against mistakes, not a lock. It reads commands, it can be got round, and a computer that takes longer than 30 seconds to answer lets the command through. Protect your main branch on GitHub as well, where your plan allows it.
 - The session that leads the ticket writes down what the reviewers answered. The tool checks that every point has an answer for this commit, not who gave it.
 - Every reviewer is an agent of its own and counts against your limits.
 - **Tested:** a whole ticket and the guard in Claude Code on Windows. **Not tested yet:** a whole ticket in Codex, where so far only the installation was tried. Codex asks you to trust the guard before it runs.
@@ -187,7 +187,7 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 
 **Must it be ClickUp?** For the cloud version yes, today. The plugin takes a ticket as plain text from anywhere.
 
-**Can an agent release to production?** It is told not to and the guard refuses it, but the lock is your branch protection on GitHub. [Security](docs/Security.md) says what to set.
+**Can an agent release to production?** It is told not to, and the guard refuses it. That is no lock: a push with an engineer's own sign-in stays possible, unless GitHub protects the branch, which its free plan does not do for private repositories. More in [Security](docs/Security.md).
 
 ## Contributing and security
 Ideas and repairs are welcome: [CONTRIBUTING.md](CONTRIBUTING.md). Found a weakness? Please follow [SECURITY.md](SECURITY.md) and do not open an issue.

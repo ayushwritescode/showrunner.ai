@@ -46,6 +46,6 @@ The verdict is accepted, returned or blocked; a result is met, unmet or open (on
 Check each finding against the code. Repair the cause of all that are true in one go, commit, test again, and let every reviewer who took part judge the new commit. When the same finding comes back a second time, change the approach. When you turn in circles, tell the user what you tried and what you need.
 
 ## 7. Hand over
-`node "TOOL" ready` prints the text for the pull request, or what is still missing. Push only this branch. Open a pull request only if the user asked for one, with that text. Merging and releasing are for a person. Stop what you started, then `node "TOOL" done`, which forgets the ticket here: keep the printed text first.
+`node "TOOL" ready` prints the text for the pull request, or what is still missing. Save that text as `evidence/request.md` and show it to the user in your last message, whole and unchanged. Push only this branch, and only if the user asked for it. Open a pull request only if the user asked for one, with that text. Merging and releasing are for a person. Stop what you started, then `node "TOOL" done`, which forgets the ticket here: keep the printed text first.
 
 `node "TOOL" status` shows where the ticket stands, also in a later session.
