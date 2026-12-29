@@ -85,6 +85,11 @@ test("nobody hands in for production before every role has said what the ticket 
   await run(["learned", '{"none":["Security"]}']); assert.doesNotMatch(await asked(), /Nobody has said/); // both answers count together
   await run(["begin"], JSON.stringify({ ...PAYLOAD, run: "w1/1/a2" })); assert.match(await asked(), /taught Builder\./); assert.equal((await run(["blocked", "The key is missing"])).code, 0);
 });
+test("what a person returned is a finding of the Builder: it can teach, and it is no round of corrections", async () => {
+  await run(["begin"], JSON.stringify(PAYLOAD)); await say("run.started", { run: "r1", data: { purpose: "implementation" } }); const at = { run: "r1", node: "build-1" }; await say("node.started", { ...at, data: { role: "Builder" } });
+  await say("finding.raised", { ...at, data: { finding_id: "p-1", summary: "The list still shows closed orders" } }); await say("finding.resolved", { ...at, data: { finding_id: "p-1" } }); await say("node.finished", { ...at, data: { verdict: "passed", output: "- Closed orders are gone." } }); await run(["close", "Finished"]);
+  const w = project([...stored.values()])!; assert.deepEqual([w.incomplete, w.corrections, w.findings.map(f => f.id)], [[], 0, ["p-1"]]); assert.equal(JSON.parse(readFileSync(join(dir, "home/state.json"), "utf8")).findings["p-1"], "The list still shows closed orders");
+});
 test("a reviewer that runs the app accepts only the code it was given", async () => {
   const git = (...a: string[]) => execFileSync("git", ["-C", dir, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", ...a], { encoding: "utf8" }).trim(), file = (n: string, t: string) => writeFileSync(join(dir, n), t), head = () => git("rev-parse", "HEAD");
   git("init", "-q"); file(".gitignore", "home/\n"); file("a.txt", "1"); git("add", "-A"); git("commit", "-qm", "x"); await run(["begin"], JSON.stringify(PAYLOAD));
