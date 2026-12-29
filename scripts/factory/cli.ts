@@ -5,6 +5,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { TYPES } from "../../contracts/events.ts";
 import { redact } from "../../contracts/redact.ts";
+import { EACH, unfit } from "../../automation/lessons.ts";
 import { begin, check, close, flush, found, home, hook, machine, MOST_ROUNDS, report, sessionKeys, setting, sorted, state, type Told } from "./progress.ts";
 import { forbidden, notToStaging, type Cleared } from "./guard.ts";
 import { install, renew } from "./install.ts";
@@ -35,6 +36,8 @@ const ownFolder = () => { try { const at = git("rev-parse", "--git-path", "info/
 const save = (name: string, v: unknown) => { mkdirSync("evidence", { recursive: true }); writeFileSync(`evidence/${name}`, `${JSON.stringify(v, null, 2)}\n`); };
 
 const cleared = (): Cleared | null => read(`${home()}/cleared.json`), accepted = (): Accepted | null => read(`${home()}/accepted.json`);
+/** Who of this run has said what the ticket taught. */
+const taught = (run: string): { run: string; roles: string[]; lessons: number } => { const t = read(`${home()}/learned.json`); return t?.run === run ? t : { run, roles: [], lessons: 0 }; };
 const refuse = (why: string[]) => { why.forEach(x => console.error(x)); return why.length ? 1 : 0; };
 
 async function main(): Promise<number> {
@@ -65,17 +68,21 @@ async function main(): Promise<number> {
     case "blocked": { const reason = args[0] ?? "No reason given", a = await check(reason); report("heartbeat", { data: { activity: "Stopped, waits for a person" } }); if (a.go === "unknown") console.error("ClickUp was not told. Say it at the end of the session"); tell(await close(reason)); return 0; }
     case "learned": { // a lesson needs a finding of this session: what nobody found here is an opinion
       const s = state(), v = JSON.parse(text()); if (!s) throw new Error("No ticket has begun in this session");
-      const all: any[] = Array.isArray(v.lessons) ? v.lessons : [], lessons = all.filter(l => s.findings[l?.finding_id]).map(l => ({ text: l.text, why: s.findings[l.finding_id] }));
-      if (lessons.length < all.length) console.error(`${all.length - lessons.length} left out: they name no finding of this session`);
-      const known = Array.isArray(v.known) ? v.known : []; if (!lessons.length && !known.length) return 0;
-      if ((await check(undefined, { lessons, known })).go === "unknown") console.error("The lessons were not delivered"); return 0; }
+      const list = (x: unknown): any[] => Array.isArray(x) ? x : [], t = taught(s.run), lessons: { text: string; why: string; by?: string }[] = [], known = list(v.known);
+      list(v.lessons).forEach((l, n) => {
+        const why = s.findings[l?.finding_id], no = !why ? "it names no finding of this session" : t.lessons + lessons.length >= EACH ? `one ticket teaches at most ${EACH}` : unfit(l.text, why);
+        if (no) console.error(`Lesson ${n + 1} was left out: ${no}`); else lessons.push({ text: l.text, why: why!, ...(typeof l.by === "string" && { by: l.by }) });
+      });
+      if ((lessons.length || known.length) && (await check(undefined, { lessons, known })).go === "unknown") { console.error("The lessons were not delivered. Send them once more"); return 1; }
+      writeFileSync(`${home()}/learned.json`, JSON.stringify({ run: s.run, roles: [...new Set([...t.roles, ...lessons.flatMap(l => l.by ?? []), ...list(v.none).map(String)])], lessons: t.lessons + lessons.length })); return 0; }
     case "request": { // hands the change in: the text for the request into staging, or what is still missing
       const s = state(), r = read("evidence/summary.json"), head = git("rev-parse", "HEAD"); if (!s) throw new Error("No ticket has begun in this session");
       if (refuse([...missing(s, r, head), ...(git("rev-parse", "--abbrev-ref", "HEAD") === s.branch ? [] : [`Stand on ${s.branch}`])])) return 1;
       writeFileSync(`${home()}/accepted.json`, JSON.stringify({ run: s.run, head, summary: r } satisfies Accepted)); console.log(words(s, r)); return 0; }
     case "production": { // the text for the request into production. A point that staging cannot show is named in it and left to the person who merges; one that failed stops here
       const s = state(), staging = read("evidence/staging.json"), a = accepted(); if (!s) throw new Error("No ticket has begun in this session");
-      const left = unchecked(s, staging), no = [(!a || a.run !== s.run) && "It was not handed in", left.no].filter((x): x is string => !!x);
+      const said = taught(s.run).roles, quiet = ["Builder", ...Object.keys(s.reviews)].filter(r => !said.includes(r));
+      const left = unchecked(s, staging), no = [(!a || a.run !== s.run) && "It was not handed in", left.no, quiet.length > 0 && `Nobody has said what this ticket taught ${quiet.join(", ")}. Hand it in with "learned", as step 13 says: a lesson with "by", or the role in "none"`].filter((x): x is string => !!x);
       if (!no.length) no.push(...await pushed(repoName(), s.branch, a!.head), ...await wanted());
       if (refuse(no)) return 1; console.error(left.open ? `Open it as a draft (draft=true): ${left.open} of ${staging.criteria.length} points were not checked on staging` : "Open it as a normal request"); console.log(words(s, a!.summary, staging)); return 0; }
     case "opened": { // opened <link>: the production request is there. This gives the place to the next ticket

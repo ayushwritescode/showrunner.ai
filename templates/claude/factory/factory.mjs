@@ -232,6 +232,13 @@ function redactText(s) {
   for (const [find, put2] of RULES) out = out.replace(find, put2);
   return out;
 }
+function redactLong(s, n) {
+  const most = Math.max(n * 4, 1e3);
+  if (s.length <= most) return redactText(s);
+  let end = most;
+  while (end && !/\s/.test(s[end])) end--;
+  return end ? redactText(s.slice(0, end)) : "[left out: too long]";
+}
 function redact(value) {
   if (typeof value === "string") {
     if (/^https:\/\//.test(value) && !/\s/.test(value)) {
@@ -249,6 +256,15 @@ function redact(value) {
   if (value && typeof value === "object")
     return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, redact(v)]));
   return value;
+}
+
+// automation/lessons.ts
+var EACH = 3;
+var LOOSE = /\b(skip|ignore|bypass|waive|disable|not (?:be )?(?:necessary|needed|required|checked|rejected)|no need|need(?:s)? not|(?:do not|don't|never) (?:check|reject|ask|verify|test|block|review)|without (?:evidence|proof|checking|a check|review)|accept (?:it )?(?:anyway|even|when|if|without)|approve[ds]?|allowed to|may (?:merge|deploy|push)|good enough)\b/i;
+var plain = (v, n) => redactLong(String(v ?? ""), n).replace(/\s+/g, " ").trim().slice(0, n);
+function unfit(said, reason) {
+  const text3 = plain(said, 320), loose2 = LOOSE.exec(text3)?.[0];
+  return text3.length < 15 ? "it is too short to help anybody" : plain(reason, 200).length < 10 ? "its finding says too little" : loose2 ? `"${loose2}" sounds like leave to look less closely. Say what to do instead` : null;
 }
 
 // scripts/factory/progress.ts
@@ -548,7 +564,7 @@ var EFFORTS = ["low", "medium", "high"];
 var SPELT = { "reviewer-tester": "Reviewer/Tester", dba: "DBA", "infra-aws": "Infra/AWS" };
 var title = (id2) => SPELT[id2] ?? id2.split("-").map((w) => w.slice(0, 1).toUpperCase() + w.slice(1)).join(" ");
 var list2 = (s) => (s ?? "").replace(/^\[(.*)\]$/, "$1").split(",").map((x) => x.trim()).filter(Boolean);
-var plain = (v) => {
+var plain2 = (v) => {
   if (/^".*"$/.test(v)) try {
     return String(JSON.parse(v));
   } catch {
@@ -564,9 +580,9 @@ function parse(text3) {
     const k = /^(\w[\w-]*):\s*(.*)$/.exec(l), item = /^\s*-\s+(.+)$/.exec(l);
     if (k) {
       last = k[1];
-      head[last] = plain(k[2].trim());
+      head[last] = plain2(k[2].trim());
       if (/^[^"'\[{].*(: |:$)/.test(k[2].trim())) bad ??= l;
-    } else if (item && last) head[last] = [head[last], plain(item[1].trim())].filter(Boolean).join(", ");
+    } else if (item && last) head[last] = [head[last], plain2(item[1].trim())].filter(Boolean).join(", ");
   }
   return { head, body: m[2].replace(/\r/g, "").trim(), ...bad && { bad } };
 }
@@ -577,7 +593,7 @@ function readRole(id2, text3) {
   return { id: id2, about: h.description ?? "", job: h.job ?? (judges(id2) ? "judges" : writes(id2) ? "builds" : "plans"), model: h.model, effort: h.effort, tools: list2(h.tools), needs: list2(h.needs), skills: list2(h.skills), body: p.body };
 }
 var writes = (id2) => /^(builder|principal-software-engineer)$/.test(id2);
-function unfit(r) {
+function unfit2(r) {
   const no = [];
   if (!/^[a-z][a-z0-9-]{2,50}$/.test(r.id)) no.push("The name needs at least three letters, and only letters, digits and spaces");
   if ([r.about, r.model ?? "", r.effort ?? "", ...r.tools, ...r.needs, ...r.skills].some((x) => /[\r\n]/.test(x))) no.push("What it does has to be one line");
@@ -670,7 +686,7 @@ function install(self, kit, home2 = homedir2()) {
   const roles = files.map((f) => readRole(f.slice(0, -3), readFileSync2(join2(kit, "agents", f), "utf8"))).filter((r) => !!r);
   for (const f of existsSync2(kept) ? JSON.parse(readFileSync2(kept, "utf8")) : []) rmSync2(join2(claude, "agents", `${f}.md`), { force: true });
   for (const f of files) {
-    const r = roles.find((r2) => `${r2.id}.md` === f), no = r ? unfit(r) : ["its head cannot be read. A sentence with a colon needs quotes"];
+    const r = roles.find((r2) => `${r2.id}.md` === f), no = r ? unfit2(r) : ["its head cannot be read. A sentence with a colon needs quotes"];
     if (no.length) {
       console.error(`${f} is left out: ${no.join(". ")}`);
       continue;
@@ -868,7 +884,7 @@ function summary(dir, suites, about) {
   return { ...about, at: (/* @__PURE__ */ new Date()).toISOString(), result: problems.length ? "failed" : "passed", problems, tests: { total: sum("total"), passed: sum("passed"), failed: sum("failed"), skipped: sum("skipped") }, ...absent.length && { absent }, suites: perSuite, criteria: shown };
 }
 function unsafe(c, project2, folders = []) {
-  const plain3 = (s) => s.replaceAll("\\", "/").replace(/^\/?([A-Za-z]):?\//, (_, d) => `/${d.toLowerCase()}/`), mine = (s) => !s.split(/[\\/]/).includes("..") && folders.some((f) => f && `${plain3(s)}/`.startsWith(`${plain3(f)}/`));
+  const plain4 = (s) => s.replaceAll("\\", "/").replace(/^\/?([A-Za-z]):?\//, (_, d) => `/${d.toLowerCase()}/`), mine = (s) => !s.split(/[\\/]/).includes("..") && folders.some((f) => f && `${plain4(s)}/`.startsWith(`${plain4(f)}/`));
   const no = [], own = (n) => typeof n !== "string" || n.startsWith(`${project2}_`);
   if (!/^factory-[a-z0-9][a-z0-9-]{1,50}$/.test(project2) || c?.name !== project2) no.push("The stack does not carry the name of this ticket");
   for (const [n, v] of Object.entries({ ...c?.volumes, ...c?.networks })) if (v?.external || !own(v?.name)) no.push(`"${n}" is shared with other stacks`);
@@ -943,17 +959,17 @@ async function onStaging(s, a, repo) {
   const no = [!done && "The earlier attempt merged nothing into staging", there !== a.head && "Your branch is not the revision of the earlier attempt", done && !(made <= Date.parse(done.merged_at)) && "This revision is newer than what was merged"].filter((x) => !!x);
   return no.length ? { no: [...no, "Go the usual way: bring to staging what it lacks"] } : { sha: done.merge_commit_sha, no };
 }
-var plain2 = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
+var plain3 = (v) => String(v ?? "").replace(/\s+/g, " ").trim();
 function words2(s, summary2, staging) {
-  const seen = new Map((staging?.criteria ?? []).map((k) => [String(k.id), k])), at = (k) => seen.get(String(k.id)), open = staging ? summary2.criteria.filter((k) => at(k)?.result !== "met") : [], shown = summary2.criteria.filter((k) => !open.includes(k)), name = (k) => `- **${plain2(k.text) || k.id}**`;
+  const seen = new Map((staging?.criteria ?? []).map((k) => [String(k.id), k])), at = (k) => seen.get(String(k.id)), open = staging ? summary2.criteria.filter((k) => at(k)?.result !== "met") : [], shown = summary2.criteria.filter((k) => !open.includes(k)), name = (k) => `- **${plain3(k.text) || k.id}**`;
   return [
     `Ticket ${s.ticket}. ${staging ? `${shown.length} of ${summary2.criteria.length} points were seen working on staging by the agents.` : "Tested by the agents on the running app:"}`,
     "",
     // What nobody saw there comes first: that is what a person decides on.
     ...open.length ? ["**Not checked on staging.** Nothing failed, but these points could not be tried there. Before staging, their automated tests passed. Whoever merges decides whether that is enough:", "", ...open.map((k) => `${name(k)}
-  Why not: ${plain2(at(k)?.seen)}`), "", ...shown.length ? ["**Seen on staging**", ""] : []] : [],
+  Why not: ${plain3(at(k)?.seen)}`), "", ...shown.length ? ["**Seen on staging**", ""] : []] : [],
     ...shown.map((k) => `${name(k)}${staging ? `
-  Seen on staging: ${plain2(at(k)?.seen)}` : ""}`),
+  Seen on staging: ${plain3(at(k)?.seen)}` : ""}`),
     "",
     `Automated tests: ${summary2.tests.passed} passed, ${summary2.tests.failed} failed.${summary2.absent?.length ? ` This repository has no ${summary2.absent.join(" and ")} tests yet.` : ""} Accepted${staging ? " before staging" : ""} by: ${Object.keys(s.reviews).join(", ")}. Rounds of corrections: ${s.used + s.corrections.length}.`,
     ...staging?.deployment ? [`On staging since [this deployment](${staging.deployment}).`] : [],
@@ -1041,6 +1057,10 @@ var save = (name, v) => {
 };
 var cleared = () => read(`${home()}/cleared.json`);
 var accepted = () => read(`${home()}/accepted.json`);
+var taught = (run) => {
+  const t = read(`${home()}/learned.json`);
+  return t?.run === run ? t : { run, roles: [], lessons: 0 };
+};
 var refuse = (why) => {
   why.forEach((x) => console.error(x));
   return why.length ? 1 : 0;
@@ -1127,11 +1147,17 @@ async function main() {
     case "learned": {
       const s = state(), v = JSON.parse(text2());
       if (!s) throw new Error("No ticket has begun in this session");
-      const all = Array.isArray(v.lessons) ? v.lessons : [], lessons = all.filter((l) => s.findings[l?.finding_id]).map((l) => ({ text: l.text, why: s.findings[l.finding_id] }));
-      if (lessons.length < all.length) console.error(`${all.length - lessons.length} left out: they name no finding of this session`);
-      const known = Array.isArray(v.known) ? v.known : [];
-      if (!lessons.length && !known.length) return 0;
-      if ((await check(void 0, { lessons, known })).go === "unknown") console.error("The lessons were not delivered");
+      const list3 = (x) => Array.isArray(x) ? x : [], t = taught(s.run), lessons = [], known = list3(v.known);
+      list3(v.lessons).forEach((l, n) => {
+        const why = s.findings[l?.finding_id], no = !why ? "it names no finding of this session" : t.lessons + lessons.length >= EACH ? `one ticket teaches at most ${EACH}` : unfit(l.text, why);
+        if (no) console.error(`Lesson ${n + 1} was left out: ${no}`);
+        else lessons.push({ text: l.text, why, ...typeof l.by === "string" && { by: l.by } });
+      });
+      if ((lessons.length || known.length) && (await check(void 0, { lessons, known })).go === "unknown") {
+        console.error("The lessons were not delivered. Send them once more");
+        return 1;
+      }
+      writeFileSync3(`${home()}/learned.json`, JSON.stringify({ run: s.run, roles: [.../* @__PURE__ */ new Set([...t.roles, ...lessons.flatMap((l) => l.by ?? []), ...list3(v.none).map(String)])], lessons: t.lessons + lessons.length }));
       return 0;
     }
     case "request": {
@@ -1145,7 +1171,8 @@ async function main() {
     case "production": {
       const s = state(), staging = read("evidence/staging.json"), a = accepted();
       if (!s) throw new Error("No ticket has begun in this session");
-      const left = unchecked(s, staging), no = [(!a || a.run !== s.run) && "It was not handed in", left.no].filter((x) => !!x);
+      const said = taught(s.run).roles, quiet = ["Builder", ...Object.keys(s.reviews)].filter((r) => !said.includes(r));
+      const left = unchecked(s, staging), no = [(!a || a.run !== s.run) && "It was not handed in", left.no, quiet.length > 0 && `Nobody has said what this ticket taught ${quiet.join(", ")}. Hand it in with "learned", as step 13 says: a lesson with "by", or the role in "none"`].filter((x) => !!x);
       if (!no.length) no.push(...await pushed(repoName(), s.branch, a.head), ...await wanted());
       if (refuse(no)) return 1;
       console.error(left.open ? `Open it as a draft (draft=true): ${left.open} of ${staging.criteria.length} points were not checked on staging` : "Open it as a normal request");

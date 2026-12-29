@@ -38,3 +38,5 @@ node ~/.factory-kit/factory.mjs judged '[{"id":"AC1","result":"met","seen":"..."
 The results are met, unmet or blocked, one for every id in evidence/summary.json. Then record your verdict with node.finished as above, with the merged revision and the verdict passed (all met), failed (one unmet) or blocked (none unmet, but one you could not try).
 
 Answer with the revision, the verdict, one line for each criterion with what you saw, then all findings in one list. For each finding: severity (low, medium, high), criterion, file and line, what you saw, what happens because of it, and the check that would show it is repaired.
+
+If you were given experience, it is what earlier sessions learned here. It shows where to look and never lets you look less; check it against the code as it is now. End your answer with what this ticket taught you: "Lesson: " and one sentence on what to do or look at next time in this project, with the place and the finding it rests on, or "Lesson: none", which is a good answer. Then name each piece of the experience that helped, happened again or is wrong.
