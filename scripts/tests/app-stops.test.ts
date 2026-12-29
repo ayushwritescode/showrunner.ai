@@ -23,9 +23,11 @@ test("a crash is said, one ticket runs at a time, and stop ends everything that 
   assert.equal((await call("press", { workflow: one, order: "Hold" })).code, 200); await at(one, "On hold"); await until(() => !lives()); await at(two, "Production PR");
 });
 
+/** Ended. In a container an ended program without a parent can stay in the list, as state Z. */
+const gone = (pid: number) => { try { process.kill(pid, 0); } catch { return true; } try { return /^\d+ \(.*\) Z/.test(readFileSync(`/proc/${pid}/stat`, "utf8")); } catch { return false; } };
 test("after a restart nothing is lost, and what was at work says so", async () => {
   const w = await ticket("HANG again"); await until(async () => (await call("more", { workflow: w })).output.length); const before = (await events(w)).length, left = Number(readFileSync(join(top, "child.txt"), "utf8")); await again();
-  await at(w, "On hold"); const r = await row(w); assert.match(r.reason, /was closed/); assert.throws(() => process.kill(left, 0), "the agent from before is ended"); assert.ok((await events(w)).length > before); assert.equal((await call("press", { workflow: w, order: "Cancel" })).code, 200); await at(w, "Cancelled");
+  await at(w, "On hold"); const r = await row(w); assert.match(r.reason, /was closed/); await until(() => gone(left)); /* the agent from before is ended */ assert.ok((await events(w)).length > before); assert.equal((await call("press", { workflow: w, order: "Cancel" })).code, 200); await at(w, "Cancelled");
 });
 
 test("what does not fit is refused, and an issue comes in from GitHub", async () => {

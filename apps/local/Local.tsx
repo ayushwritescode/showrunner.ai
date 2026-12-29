@@ -63,7 +63,7 @@ export function SetUp() {
     <section className="card"><h2>Projects</h2>
       {s.projects.length ? <ul className="tools-list">{s.projects.map(p => <li key={p.id} className="ok"><Icon name="check" /><div><b>{p.name}</b><small>{p.folder}</small><small>Tickets start from {p.base}{p.github ? `, on GitHub as ${p.github}` : ", not on GitHub"}</small><About p={p} /></div><button onClick={() => void act("drop", () => call("drop-project", { id: p.id }))}>Take out</button></li>)}</ul> : <p>Which code should tickets be built in? Your own folder stays untouched: each ticket gets a copy and a branch of its own.</p>}
       <form className="line" onSubmit={e => { e.preventDefault(); void act("project", async () => { await call("project", { folder }); setFolder(""); }); }}>
-        <label className="grow">Folder of a Git repository<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="C:\code\my-app" required /></label><button className={s.projects.length ? "" : "main"} disabled={!!busy}>Add</button></form></section>
+        <label className="grow">Folder of a Git repository<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="Its full path" required /></label><button className={s.projects.length ? "" : "main"} disabled={!!busy}>Add</button></form></section>
     {wrong && <Wrong>{wrong}</Wrong>}
   </div>;
 }
@@ -83,7 +83,7 @@ function Which() {
   const add = (f: string) => act("project", () => call("project", { folder: f }));
   return <section className="card"><h2>Which code?</h2><p>Your own folder stays as it is: each ticket gets a copy and a branch of its own.</p>
     {known.length > 0 && <label>Where you used Claude Code before<select value="" disabled={!!busy} onChange={e => void add(e.target.value)}><option value="" disabled>Choose a folder</option>{known.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
-    <form className="line" onSubmit={e => { e.preventDefault(); void add(folder); }}><label className="grow">{known.length ? "Or another folder" : "Folder of a Git repository"}<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="C:\code\my-app" required /></label><button className={known.length ? "" : "main"} disabled={!!busy}>Use it</button></form>{no && <Wrong>{no}</Wrong>}</section>;
+    <form className="line" onSubmit={e => { e.preventDefault(); void add(folder); }}><label className="grow">{known.length ? "Or another folder" : "Folder of a Git repository"}<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="Its full path" required /></label><button className={known.length ? "" : "main"} disabled={!!busy}>Use it</button></form>{no && <Wrong>{no}</Wrong>}</section>;
 }
 /** The first screen: the question what to build, and before it only what really is missing. */
 export function Start() {

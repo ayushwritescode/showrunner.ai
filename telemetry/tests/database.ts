@@ -15,7 +15,7 @@ const said: string[] = [], note = (x: unknown) => { said.push(String(x).trim());
 async function startOwn() {
   const dir = mkdtempSync(join(tmpdir(), "factory-pg-"));
   const port = await new Promise<number>(done => { const s = createServer().listen(0, "127.0.0.1", () => { const p = (s.address() as AddressInfo).port; s.close(() => done(p)); }); });
-  const server = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "test-only", port, persistent: true, initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: note, onError: note });
+  const server = new EmbeddedPostgres({ databaseDir: dir, user: "postgres", password: "test-only", port, persistent: true, createPostgresUser: process.getuid?.() === 0, /* Postgres refuses to run as root, as in a cloud session: its folder then goes to a user of its own */ initdbFlags: ["--encoding=UTF8", "--locale=C"], onLog: note, onError: note });
   // Windows may hold the files for a moment longer; what is left behind is only an empty test database.
   // The package kills the server, which can leave a child behind that keeps this program waiting. The database's own command stops all of it.
   const command = join(process.cwd(), "node_modules/@embedded-postgres/windows-x64/native/bin/pg_ctl.exe");
