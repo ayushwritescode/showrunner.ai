@@ -77,7 +77,7 @@ export const TYPES: Record<string, TypeRule> = {
   "workflow.state": { from: TRUSTED, needs: [], data: { state: must(oneOf(STATES)), reason: may(text(300)) } },
   "owner.assigned": { from: ["factory"], needs: [], data: { owner: must(id), name: must(text(80)), reason: may(text(300)) } },
   "attempt.started": { from: ["factory", "claude"], needs: ["attempt"], data: {
-    ticket: may(id), fde: may(text(80)), vm: may(id), session: may(id), session_url: may(url), scope: may(id) } },
+    ticket: may(id), title: may(text(200)), fde: may(text(80)), vm: may(id), session: may(id), session_url: may(url), scope: may(id) } },
   "environment.ready": { from: CLAUDE, needs: ["attempt"], data: { profile: must(id), vm: may(id) } },
   "run.started": { from: RUNNER, needs: ["attempt", "run"], data: {
     purpose: must(oneOf(["implementation", "correction", "staging", "recovery"])),

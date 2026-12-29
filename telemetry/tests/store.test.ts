@@ -228,3 +228,9 @@ test("every update and delete in a function names its rows, because Supabase's A
   assert.equal(bare("begin update a set b = (select 1 from c where d); end").length, 1); assert.equal(bare("delete from a where b; update a x set b = 1 where true").length, 0);
   assert.deepEqual(rows.flatMap(r => bare(r.body).map(s => `${r.name}: ${s.trim().slice(0, 120)}`)), []);
 });
+test("a session that the factory did not start names its ticket, in the list and on its page", async () => {
+  const e = { v: 1, id: "title-1", workflow: "abc123", attempt: "a1", source: "claude", seq: 1, at: "2026-12-29T00:00:00Z", type: "attempt.started", data: { ticket: "abc123", title: "Its own name" } };
+  assert.equal((await send(KEY.claude, [e])).body.events[0].status, "accepted");
+  assert.equal((await pool.query("select title from workflow_summaries where workflow='abc123'")).rows[0].title, "Its own name");
+  assert.equal(project(await load("abc123"))!.title, "Its own name");
+});

@@ -110,6 +110,7 @@ var TYPES = {
   "owner.assigned": { from: ["factory"], needs: [], data: { owner: must(id), name: must(text(80)), reason: may(text(300)) } },
   "attempt.started": { from: ["factory", "claude"], needs: ["attempt"], data: {
     ticket: may(id),
+    title: may(text(200)),
     fde: may(text(80)),
     vm: may(id),
     session: may(id),

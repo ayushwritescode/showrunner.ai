@@ -89,6 +89,7 @@ var TYPES = {
   "owner.assigned": { from: ["factory"], needs: [], data: { owner: must(id), name: must(text(80)), reason: may(text(300)) } },
   "attempt.started": { from: ["factory", "claude"], needs: ["attempt"], data: {
     ticket: may(id),
+    title: may(text(200)),
     fde: may(text(80)),
     vm: may(id),
     session: may(id),
@@ -340,7 +341,7 @@ function begin(text3) {
   for (const f of readdirSync(home())) if (f.startsWith("missed-")) rmSync(file(f), { force: true });
   const s = { ...typeof p.project === "string" && { project: p.project }, run: p.run, workflow: p.workflow, attempt: p.attempt, ticket: p.ticket, scope: Number(p.scope), base: p.base, branch: p.branch, ...typeof p.recoverFrom === "string" && { recoverFrom: p.recoverFrom }, vm: machine(), seq: 0, corrections: [], used: Number(p.correctionsUsed) || 0, lost: 0, beat: 0, now: "r1", roles: {}, reviews: {}, findings: {}, repo: code()?.top, heads: {}, ...typeof p.report?.address === "string" && typeof p.report.key === "string" && { report: { address: p.report.address, key: p.report.key } } };
   put("state.json", JSON.stringify(s));
-  report("attempt.started", { data: { ticket: s.ticket, vm: s.vm, scope: String(s.scope) } });
+  report("attempt.started", { data: { ticket: s.ticket, vm: s.vm, scope: String(s.scope), ...typeof p.title === "string" && p.title && { title: p.title.slice(0, 200) } } });
   return s;
 }
 var unproven = (r) => r.includes("unmet") ? "a point is recorded as unmet" : r.includes("met") ? "" : "nothing is recorded that was tried and seen";
