@@ -23,6 +23,13 @@ export function find(name: string): Program | null {
   // Claude Code itself opened Showrunner, and is not in the PATH, as with the desktop app.
   const own = process.env.CLAUDE_CODE_EXECPATH; return name === "claude" && own && /[\\/]claude(\.exe)?$/i.test(own) && existsSync(own) ? { file: own, first: [] } : null;
 }
+/** A browser that can show a page in a window of its own, without tabs and address. */
+export function windowed(): Program | null {
+  for (const n of win ? ["chrome", "msedge"] : ["google-chrome", "google-chrome-stable", "microsoft-edge", "chromium", "chromium-browser"]) { const p = find(n); if (p) return p; }
+  if (mac) for (const n of ["Google Chrome", "Microsoft Edge", "Chromium"]) if (existsSync(`/Applications/${n}.app`)) return { file: "open", first: ["-na", n, "--args"] };
+  if (win) for (const n of ["Google\\Chrome\\Application\\chrome.exe", "Microsoft\\Edge\\Application\\msedge.exe"]) for (const d of [process.env.ProgramFiles, process.env["ProgramFiles(x86)"], process.env.LOCALAPPDATA]) if (d && existsSync(join(d, n))) return { file: join(d, n), first: [] };
+  return null;
+}
 /** The surroundings of a program we start: ours, without the marks that say "you run inside another agent". */
 export const surroundings = (more: Record<string, string> = {}) => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_CODE_|CLAUDE_AGENT|CLAUDE_PLUGIN|SHOWRUNNER_)/i.test(k))) as Record<string, string>;
   const path = Object.keys(e).find(k => k.toUpperCase() === "PATH") ?? "PATH"; return { ...e, [path]: [e[path], ...ALSO].filter(Boolean).join(delimiter), ...more }; };

@@ -22,7 +22,7 @@ const VIEWS: Record<View, { name: string; menu?: string; icon: Sign; about: stri
   setup: { name: "Set-up", icon: "plug", about: "The programs and projects that Showrunner uses on this computer" },
 };
 /** What only the dashboard on a developer's own computer has. */
-export interface Local { Start: ComponentType; SetUp: ComponentType; NewTicket: ComponentType; Panel: ComponentType<{ row: Summary }> }
+export interface Local { Start: ComponentType; SetUp: ComponentType; Panel: ComponentType<{ row: Summary }> }
 const HERE: View[] = ["workflows", "board", "setup"];
 export const useNow = (every = 15_000) => {
   const [now, set] = useState(Date.now);
@@ -126,7 +126,7 @@ export function App({ source, local }: { source: Source | null; local?: Local })
     </nav>
     {error && <p role="alert" className="bar bad">Could not load the list: {error}</p>}
     {inside ? <Explorer key={`${place.org}/${place.workflow}`} source={source} names={names} own={own} row={row} steer={steer(place.org!)} place={place} go={go} back={{ name: VIEWS[view].name, go: () => go({ ...HOME }) }} extra={local && row && <local.Panel row={row} />} />
-      : <main className="page"><header className="top"><div><h1>{first && view !== "setup" ? "What should be built?" : VIEWS[view].name}</h1><p>{first && view !== "setup" ? "An agent builds it in a copy of your code, others check it, and you decide" : VIEWS[view].about}</p></div>{local && view !== "setup" && !!rows?.length && <local.NewTicket />}</header>
+      : <main className="page"><header className="top"><div><h1>{first && view !== "setup" ? "No ticket yet" : VIEWS[view].name}</h1><p>{first && view !== "setup" ? "Tickets are made in your conversation with Claude. Here you watch them" : VIEWS[view].about}</p></div></header>
         {local && view === "setup" ? <local.SetUp /> : local && first ? <local.Start /> : view === "connect" ? <Connect key={desk!.id} org={desk!} ask={ask!} now={now} /> : view === "roles" ? <Library list={library} pick={place.pick} set={pick => go({ pick })} /> : rows === null ? <p className="empty">Loading…</p> : !rows.length ? <p className="empty">No ticket has reported yet, or you have no access to a project.</p> : <>
           <Queues rows={rows} queue={place.queue} set={queue => go({ queue })} />
           <Filters rows={queue} names={names} f={f} set={setF} stages={!board}>{view === "workflows" && <Sorting rows={rows} o={order} set={o => go({ sort: o.sort, turned: o.turned || undefined }, false)} />}</Filters>

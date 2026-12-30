@@ -1,9 +1,8 @@
-// What only the dashboard on a developer's own computer has: the first start, a new ticket, and the agent's own words.
-import { useCallback, useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+// What only the dashboard on a developer's own computer has: set-up, and the agent's own words.
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type { Summary } from "../explorer/src/source.ts";
 import { Brand, Icon } from "../explorer/src/icons.tsx";
 import { Prose } from "../explorer/src/Parts.tsx";
-import { QUEUES } from "../explorer/src/standing.ts";
 import { call, on } from "./source.ts";
 
 interface Project { id: string; name: string; folder: string; base: string; github?: string; settings?: string[]; how?: string; own?: boolean }
@@ -86,37 +85,26 @@ function Which() {
     {known.length > 0 && <label>Where you used Claude Code before<select value="" disabled={!!busy} onChange={e => void add(e.target.value)}><option value="" disabled>Choose a folder</option>{known.map(f => <option key={f} value={f}>{f}</option>)}</select></label>}
     <form className="line" onSubmit={e => { e.preventDefault(); void add(folder); }}><label className="grow">{known.length ? "Or another folder" : "Folder of a Git repository"}<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="Its full path" required /></label><button className={known.length ? "" : "main"} disabled={!!busy}>Use it</button></form>{no && <Wrong>{no}</Wrong>}</section>;
 }
-/** The first screen: the question what to build, and before it only what really is missing. */
-export function Start() {
-  const { s, no } = useLocal(); if (!s) return no ? <Wrong>{no}</Wrong> : <p className="empty">Looking at this computer…</p>;
-  return <div className="local">{!s.ready ? <Missing s={s} /> : !s.projects.length ? <Which /> : <section className="card"><Form s={s} /></section>}</div>;
+/** Which settings files may go along? Once for each project, and only when there are any. */
+function Ask({ p, offers }: { p: Project; offers: Offer[] }) {
+  const { busy, no, act } = useAct(), [files, setFiles] = useState<string[] | null>(null);
+  return <section className="card"><h2>One question about {p.name}</h2><Files offers={offers} value={files} put={setFiles} />
+    <p><button className="main" disabled={!!busy || !files} onClick={() => void act("files", () => call("settings", { project: p.id, files }))}>Save</button></p>{no && <Wrong>{no}</Wrong>}</section>;
 }
-export function NewTicket() {
-  const box = useRef<HTMLDialogElement>(null), { s } = useLocal(), [shown, setShown] = useState(false);
-  return <><button className="main" onClick={() => { setShown(true); box.current?.showModal(); }}><Icon name="ticket" />New ticket</button>
-    <dialog ref={box} className="wide" aria-label="New ticket"><h2>New ticket</h2>{!s ? <p>Loading…</p> : !s.ready ? <><Missing s={s} /><button onClick={() => box.current?.close()}>Back</button></> : !s.projects.length ? <Which /> : shown && <Form s={s} back={() => box.current?.close()} />}</dialog></>;
+const Say = () => <p>Go back to Claude Code and say there what you want: <code>/showrunner</code> and your words.</p>;
+interface Begin { project: Project | null; files: Offer[]; needs: ("programs" | "code" | "files")[] }
+/** Until set-up is done the window shows only what is missing. Tickets are made in the conversation, not here. */
+export function Door({ children }: { children: ReactNode }) {
+  const { s, no } = useLocal(), [b, set] = useState<Begin | null>(null), [wrong, setWrong] = useState(""), [was, setWas] = useState(false), [inside, setInside] = useState(false);
+  useEffect(() => { if (s && !inside) void call<Begin>("begin").then(v => { set(v); setWrong(""); if (v.needs.length) setWas(true); }, e => setWrong(e.message)); }, [s, inside]);
+  if (inside || (b && !b.needs.length && !was)) return <>{children}</>;
+  const need = b?.needs[0];
+  return <main className="page"><header className="top"><div><h1>{b && !need ? "Set-up is done" : "Set up Showrunner"}</h1>{need && <p>Only what is missing. You do this once</p>}</div></header><div className="local">
+    {!s || !b ? no || wrong ? <Wrong>{no || wrong}</Wrong> : <p className="empty">Looking at this computer…</p> : need === "programs" ? <Missing s={s} /> : need === "code" ? <Which /> : need === "files" ? <Ask key={b.project!.id} p={b.project!} offers={b.files} />
+      : <section className="card"><Say /><p>You can close this window. Claude tells you in the conversation when a ticket is ready or has a question.</p><p><button onClick={() => setInside(true)}>Look at the dashboard</button></p></section>}</div></main>;
 }
-function Form({ s, back }: { s: State; back?: () => void }) {
-  const { busy, no, act } = useAct(), [ask, setAsk] = useState<{ project: string; offers: Offer[] } | null>(null), [files, setFiles] = useState<string[] | null>(null);
-  const [f, set] = useState({ project: "", title: "", text: "", kind: "development", where: "here" }), p = s.projects.find(x => x.id === f.project) ?? s.projects.find(x => x.id === s.here) ?? s.projects[0]!, put = (x: Partial<typeof f>) => set(o => ({ ...o, ...x }));
-  // Asked once for each project, and only when there is something to ask about.
-  const open = p.settings === undefined, here = f.where === "here"; useEffect(() => { if (!open) return; let on = true; setFiles(null); void call<Offer[]>("settings", { project: p.id }).then(offers => { if (on) setAsk({ project: p.id, offers }); }, () => {}); return () => { on = false; }; }, [open, p.id]);
-  const question = here && open && ask?.project === p.id && ask.offers.length > 0;
-  const send = (start: boolean) => act("ticket", async () => { if (question && files) await call("settings", { project: p.id, files }); const r = await call<{ workflow: string }>("ticket", { ...f, project: p.id, start }); back?.(); location.search = `?org=local&workflow=${encodeURIComponent(r.workflow)}`; });
-  return <form className="fields" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(true); }}>
-    {s.projects.length > 1 && <label>Project<select value={p.id} onChange={e => put({ project: e.target.value })}>{s.projects.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-    <label>What do you want?<input value={f.title} maxLength={500} onChange={e => put({ title: e.target.value })} placeholder="Say it in your own words" required /></label>
-    <label>More about it<textarea rows={back ? 6 : 5} value={f.text} onChange={e => put({ text: e.target.value })} placeholder="What happens now, what should happen, and how you would notice that it works" /></label>
-    {question && <Files offers={ask!.offers} value={files} put={setFiles} />}
-    <details><summary>More choices</summary><div className="fields">
-      <label>Kind<select value={f.kind} onChange={e => put({ kind: e.target.value })}>{QUEUES.map(q => <option key={q.key} value={q.key}>{q.one}</option>)}</select></label>
-      <fieldset className="field"><legend>Where does the agent work?</legend>
-        <label className="tick"><input type="radio" name="where" checked={here} onChange={() => put({ where: "here" })} />On this computer, in a copy of its own</label>
-        <label className="tick"><input type="radio" name="where" disabled={!p.github} checked={!here} onChange={() => put({ where: "cloud" })} />In the cloud, in your Claude account{!p.github && " (needs a project on GitHub)"}</label></fieldset></div></details>
-    <p><small>{s.projects.length === 1 && <>Project: <b>{p.name}</b>. </>}{here ? "The agent may run commands and change files in its copy without asking. It cannot push; you do that with a button." : "A window opens that starts the session. You follow it in Claude; here you see the pull request."}</small></p>
-    {no && <Wrong>{no}</Wrong>}
-    <div className="line">{back && <button type="button" onClick={back}>Back</button>}<button type="button" disabled={!!busy || !f.title.trim()} onClick={() => void send(false)}>Save for later</button><button className="main" disabled={!!busy || (question && !files)} title={question && !files ? "Answer the question about the settings files first" : undefined}>Start</button></div></form>;
-}
+/** The dashboard before the first ticket. */
+export const Start = () => <div className="local"><section className="card"><Say /></section></div>;
 
 const WHO: Record<string, string> = { agent: "Agent", does: "", reviewer: "Reviewer", "reviewer does": "Reviewer", error: "Error" };
 export function Panel({ row }: { row: Summary }) {

@@ -45,7 +45,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 - **It gets better.** What one ticket taught is told to the next ones in the same project ([Cloud only](#how-it-learns)).
 
 ## Local or Cloud?
-**You are a developer and work on your own tickets: take [Showrunner Local](#showrunner-local-for-individual-developers).** A dashboard on your own computer that takes your tickets and runs the agent. Nothing to host, nobody else to ask.
+**You are a developer and work on your own tickets: take [Showrunner Local](#showrunner-local-for-individual-developers).** A plugin for Claude Code: you say what you want, and agents build and check it on your own computer. Nothing to host, nobody else to ask.
 
 **You are a team with a shared list of tickets: take [Showrunner Cloud](#showrunner-cloud-for-teams).** You host it once; then tickets are built, reviewed and brought to staging without anybody's computer.
 
@@ -54,7 +54,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | For | Individual developers | Teams |
 | Use it to | Hand your own tickets to an agent, one after another, and see what it does | Work through a list of tickets, several projects and engineers at once |
 | What it is | A plugin with a dashboard on your computer. It uses Claude Code; Codex and Antigravity: to be built | A dashboard and a server that you host yourself |
-| Starts | When you press Start | By itself, when a ticket is queued in ClickUp |
+| Starts | When you say what you want in Claude Code | By itself, when a ticket is queued in ClickUp |
 | Runs on | Your computer, or [your own Claude cloud](#run-a-ticket-in-the-cloud) | Claude's cloud, under each engineer's own account |
 | Who sees it | Only you | The whole team, on the dashboard |
 | Ends with | A checked branch, and a pull request when you press the button | The change tested on staging and an open production request |
@@ -84,7 +84,7 @@ Your browser opens http://127.0.0.1:5191/?mode=demo. Things to look at:
 ![One ticket: returned by security, repaired, accepted](docs/pictures/workflows.png)
 
 ## Showrunner Local: for individual developers
-Your tickets on a dashboard on your own computer. You write what you want and press Start; an agent builds it, others check it, and you decide about the pull request.
+You say in Claude Code what you want; an agent builds it, others check it, and you decide about the pull request. All of it on your own computer.
 
 ### Start
 In a session of Claude Code, once:
@@ -98,19 +98,25 @@ And from then on, in the folder of your repository:
 ```
 /showrunner
 ```
-Your browser opens and asks **what should be built.** That is the whole set-up. Nothing has to be connected and no key is needed. If Git or Claude Code's own sign-in is missing, one button does it at the service itself; Showrunner never sees a password. It needs [Node](https://nodejs.org) 22.18 or newer, and if that is missing, Claude offers to install it. **Codex and Antigravity: to be built.**
+**The first time a window opens for the set-up,** and it shows only what is missing: a program, a sign-in, or which settings files the agent may have. One button does it at the service itself; Showrunner never sees a password. Nothing has to be connected and no key is needed. When it is done, close the window. It comes back only when something is missing again, or for another project that has settings files.
 
-The dashboard goes on running when you close the conversation. To end it, press **Stop Showrunner** under Set-up, or tell Claude to stop it.
+**From then on you stay in Claude Code** and say what you want:
+```
+/showrunner a customer can open the order of another customer; it should answer 404
+```
+It needs [Node](https://nodejs.org) 22.18 or newer, and if that is missing, Claude offers to install it. **Codex and Antigravity: to be built.**
+
+Showrunner goes on running when you close the conversation. To end it, tell Claude to stop Showrunner.
 
 **Update:** `claude plugin marketplace update showrunner`, then `claude plugin update showrunner@showrunner`. The next `/showrunner` starts the new version, unless an agent is at work. **Remove:** `claude plugin uninstall showrunner@showrunner`.
 
-**Without the plugin,** in a terminal: `npx github:ayushwritescode/showrunner.ai`. Then it runs as long as that window is open.
-
 ### Use
-1. **Say what you want,** in your own words. That is the ticket.
-2. **Start.** The agent gets a copy of the code and a branch of its own, so the folder you work in stays as it is. Tickets run one after another.
-3. **Watch or leave.** The page shows who works on what, what each reviewer tried and saw, and what was sent back. If the agent has a question, it stands on the ticket; you answer there and it goes on in the same conversation.
-4. **Push and open pull request.** Nothing is pushed before you press this. Merging stays with you.
+1. **Say what you want,** in your own words. Claude makes a ticket of it and tells you its number.
+2. **Go on with something else.** The agent gets a copy of the code and a branch of its own, so the folder you work in stays as it is. Tickets run one after another.
+3. **Claude comes back to you** when the ticket is ready or its agent has a question. You answer in the conversation, and the agent goes on where it was. If you closed the conversation meanwhile, ask `/showrunner` how the tickets stand.
+4. **Say yes to the pull request.** Nothing is pushed before that. Merging stays with you.
+
+**Do you want to watch?** Tell `/showrunner` to show the dashboard. It has who works on what, what each reviewer tried and saw, and what was sent back.
 
 **A real project needs more than its code to run.**
 - **Settings files,** such as `.env`, are left out by Git, so a copy lacks them. With a project's first ticket Showrunner asks once which ones may be copied. It shows only their names, and marks those that look like a live system. The agent can read what is in them, and what it reads goes to Claude: choose only files for development. A file that Git would not ignore in the copy is never copied.
@@ -133,13 +139,13 @@ Tests that passed: `npm test`. Accepted by: reviewer-tester, security. Rounds of
 **The reviewers.** `reviewer-tester` always; `security`, `dba` and `infra-aws` when the change touches their ground. A `planner` and a `builder` help with large tickets.
 
 ### What is a ticket, and what is not
-- **Showrunner works only on tickets that were made in it.** You make one with Start or Save for later. It never reads, takes over or changes tickets in ClickUp, Jira, Linear or GitHub. If the wish stands there, say it here in your own words.
-- **A chat that you have with Claude yourself never becomes a ticket,** and Showrunner does not read your chats.
+- **Showrunner works only on tickets that were made in it.** You make one with `/showrunner` and your words. It never reads, takes over or changes tickets in ClickUp, Jira, Linear or GitHub. If the wish stands there, say it here in your own words.
+- **Your chat with Claude is not the ticket.** Only what you say to `/showrunner` goes into it, with what the agent needs to know from the conversation.
 - **Every ticket has its own number and branch.** Answer it, resume it or restart it: each of these is a further run of the same ticket, with its history.
 - **Work that you began yourself,** in a chat or on a branch, cannot be taken over.
 
 ### Run a ticket in the cloud
-Choose **In the cloud** in a new ticket. The dashboard stays on your computer; a window opens and starts a session in your own Claude account, which works on your repository on GitHub and is told to open a draft pull request. You follow it in Claude. The dashboard asks GitHub for the result when you press the button, and does not show the steps in between. This is new and has not been tried on a whole ticket.
+Say that the ticket should run in the cloud. A window opens and starts a session in your own Claude account, which works on your repository on GitHub and is told to open a draft pull request. You follow it in Claude. The dashboard asks GitHub for the result when you press the button, and does not show the steps in between. This is new and has not been tried on a whole ticket.
 
 ### Good to know
 - **It runs commands without asking,** in its copy of your code but with your rights on this computer, as your agent does when you allow it. Read a text that a stranger wrote before you put it into a ticket.
@@ -147,15 +153,8 @@ Choose **In the cloud** in a new ticket. The dashboard stays on your computer; a
 - **It sends nothing anywhere by itself.** Tickets, history and copies lie in `.showrunner` in your home folder. Your agent works with your own account, and every reviewer counts against its limits.
 - **The agent cannot push or merge** through the usual commands. That is a rail against mistakes, not a lock: protect your main branch on GitHub as well, where your plan allows it.
 - **An agent that is cut off goes on by itself,** twice at most. After that the ticket waits for you.
-- **Stopping Showrunner or the computer stops the agent.** The next start shows the ticket as on hold, and Resume goes on. With `npx`, closing its window does the same.
+- **Stopping Showrunner or the computer stops the agent.** The next start shows the ticket as on hold, and goes on when you say so.
 - To remove it, delete `.showrunner` in your home folder, and `git worktree prune` in your repository.
-
-### Without the dashboard
-The same plugin also builds one ticket right in your conversation. Say what you want:
-```
-/showrunner:ticket customers can open the orders of other customers by their number
-```
-Its notes lie in the git folder of your repository and in `evidence/`, which git ignores there.
 
 ### Only the reviewers
 You build in your own way and only want fresh eyes at the end? The plugin [Showrunner Reviewers](plugins/showrunner-reviewers/README.md) has the four reviewers without the rest: one tries every point on the running app, the others look at security, the database and AWS.
@@ -339,7 +338,7 @@ npm run pack           renews the packed files for Supabase, the cloud session a
 | Local, settings files, going on after a cut | New. Seen with real agents on Windows, on a small example app that does not start without its `.env`: two agents were ended by force, went on within seconds and got to "ready" |
 | Local, installing programs and opening sign-ins | Built, not yet tried on a computer where they are missing |
 | Local, a ticket in the cloud | Built, not yet tried on a whole ticket |
-| Local as a plugin | Installed fresh, opened with `/showrunner`, still there after the session had ended, and stopped, on Windows. In a conversation: a whole ticket and the guard |
+| Local as a plugin | Installed fresh, set up in a window of its own, a whole ticket made and brought back in the conversation, and still running after the session had ended, on Windows |
 | Only the reviewers, in Claude Code | A real review on Windows, of a small example app with a planted gap. They found it |
 | Codex and Antigravity | To be built |
 | Local on a larger project | New. One small bug in Showrunner's own code was repaired with it and taken over; not seen yet on a project with several services |
@@ -353,7 +352,7 @@ Showrunner is young and comes without any warranty. Names, commands and the data
 
 **Can I use only Local?** Yes. It needs no server, no ClickUp and no account besides your agent's.
 
-**Does an existing chat become a ticket?** No, neither in Local nor in Cloud. A ticket begins with **New ticket** in Local, and with a queued task in ClickUp in Cloud.
+**Does an existing chat become a ticket?** No, neither in Local nor in Cloud. A ticket begins with `/showrunner` and your words in Local, and with a queued task in ClickUp in Cloud.
 
 **What does it cost?** The software is free. The agents use your own Claude account, and several reviewers for each ticket use more than one agent would.
 

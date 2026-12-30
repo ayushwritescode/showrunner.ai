@@ -7,7 +7,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { APP, around, home, PORT, shop, top } from "./app.bench.ts";
 
-const run = (what: string, more: Record<string, string> = {}, cwd = shop) => new Promise<{ code: number | null; out: string }>(done => { const c = spawn(process.execPath, [APP, what], { cwd, env: { ...around(), ...more } }); let out = ""; c.stdout.on("data", d => out += d); c.stderr.on("data", d => out += d); c.on("close", code => done({ code, out })); });
+const run = (what: string | string[], more: Record<string, string> = {}, cwd = shop, says = "") => new Promise<{ code: number | null; out: string }>(done => { const c = spawn(process.execPath, [APP, ...[what].flat()], { cwd, env: { ...around(), ...more } }); c.stdin.on("error", () => {}); c.stdin.end(says); let out = ""; c.stdout.on("data", d => out += d); c.stderr.on("data", d => out += d); c.on("close", code => done({ code, out })); });
 const key = () => readFileSync(join(home, "key"), "utf8").trim(), from = `http://127.0.0.1:${PORT}`;
 const call = async (what: string, body: object = {}) => { const r = await fetch(`${from}/api/${what}`, { method: "POST", headers: { origin: from, cookie: `showrunner_${PORT}=${key()}`, "content-type": "application/json" }, body: JSON.stringify(body) }); return r.json() as any; };
 const version = async () => ((await (await fetch(`${from}/api/who?n=1`)).json()) as any).version, dead = () => fetch(from).then(() => false, () => true);
@@ -19,9 +19,24 @@ test("another program on the address is left alone, and never gets the key", asy
   assert.ok(got.length); assert.ok(!got.join().includes(key())); await new Promise(r => { other.close(r); other.closeAllConnections(); });
 });
 
-test("open starts it with this project, comes back, and shows the same one the next time", async () => {
-  const r = await run("open"); assert.equal(r.code, 0, r.out); assert.match(r.out, /open in the browser, with the project shop/); assert.ok(!r.out.includes(key()), "the key is not printed"); assert.ok(!readFileSync(join(home, "log.txt"), "utf8").includes(key()));
-  const s = await call("state"); assert.deepEqual([s.projects.length, s.here], [1, "shop"]); const again = await run("open", {}, top); assert.equal(again.code, 0); assert.match(again.out, /which code to use/); assert.equal((await call("state")).projects.length, 1);
+const windows = () => { try { return readFileSync(join(top, "windows.txt"), "utf8").trim().split("\n"); } catch { return []; } };
+test("until set-up is done only its window opens, with a code that works once, and no ticket is made", async () => {
+  const r = await run("open", { SHOWRUNNER_QUIET: "" }); assert.equal(r.code, 0, r.out); assert.match(r.out, /Set-up is open in a window of its own\. It still needs: which settings files/); for (let i = 0; i < 100 && !windows().length; i++) await new Promise(r => setTimeout(r, 100));
+  const url = /^--app=(http\S+)$/.exec(windows()[0] ?? "")?.[1] ?? ""; assert.ok(url.startsWith(`${from}/?key=`), url); for (const x of [url, r.out, readFileSync(join(home, "log.txt"), "utf8")]) assert.ok(!x.includes(key()), "the key is shown to nobody");
+  const first = await fetch(url, { redirect: "manual" }), second = await fetch(url, { redirect: "manual" }); assert.equal(first.status, 303); assert.ok(first.headers.get("set-cookie")?.includes("HttpOnly")); assert.equal(second.status, 403); assert.equal(second.headers.get("set-cookie"), null);
+  const b = await call("begin"); assert.deepEqual([b.project.id, b.needs, b.files.map((f: any) => f.name)], ["shop", ["files"], [".env", ".env.production", "config/local.json"]]);
+  assert.match((await run(["new"], {}, shop, "Sees own orders")).out, /No ticket was made yet/); assert.match((await run("list")).out, /No open tickets/);
+  const waits = run("wait"); await call("settings", { project: "shop", files: [] }); assert.match((await waits).out, /Set-up is done/);
+});
+
+test("after that no window opens, and a ticket is made, answered and brought back in the conversation", async () => {
+  const was = windows().length; assert.match((await run("open", { SHOWRUNNER_QUIET: "" })).out, /Set-up is done, for the project shop\. Ask/);
+  assert.equal((await run(["new"], {}, shop, "https://app.example.com/t/1")).code, 1); assert.match((await run("list")).out, /No open tickets/);
+  const r = await run(["new", "--kind", "bug"], { SHOWRUNNER_QUIET: "" }, top, 'ASK about "own" orders & $HOME `x` ä\nBob sees 100 % of them\n'); assert.match(r.out, /^T-1 is made, in the project shop\. An agent begins now/); assert.equal(windows().length, was, "no window");
+  assert.match((await run("list")).out, /^T-1 {2}\S.* {2}shop {2}ASK about "own" orders & \$HOME `x` ä/); const t = (await call("more", { workflow: "wf-T-1-1" })); assert.equal(t.text, "Bob sees 100 % of them");
+  assert.match((await run(["wait", "T-1"])).out, /^T-1 waits for the user\. Should cancelled orders be shown\?/); assert.match((await run(["answer", "T-1"], {}, shop, "Yes, them too")).out, /goes on/);
+  const done = (await run(["wait", "t-1"])).out; assert.match(done, /^T-1 is checked and ready\. Nothing is pushed yet\. Branch: ticket\//); assert.match(done, /Seen working/); assert.match((await run(["pull", "T-1"])).out, /Pull request: https:\/\/github\.com\/ann\/shop\/pull\/5/); assert.match((await run(["cancel", "T-1"])).out, /Cancelled/);
+  assert.match((await run(["wait", "T-9"])).out, /no ticket T-9/); assert.match((await run("dashboard", { SHOWRUNNER_QUIET: "" })).out, /dashboard is open in a window/);
 });
 
 test("after an update the new version takes over, but not while an agent is at work", async () => {
