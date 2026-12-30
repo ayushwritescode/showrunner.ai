@@ -1,6 +1,6 @@
 ---
 name: ticket
-description: Takes one ticket from its text to a checked change on this computer, with criteria, tests and independent reviewers. Use when the user gives a ticket, bug or feature and wants it built and checked, or asks for Showrunner.
+description: Builds one change that the user describes in this conversation, with criteria, tests and independent reviewers, without the dashboard. Use when the user wants a bug or feature built and checked right here.
 ---
 # One ticket, checked
 
@@ -9,14 +9,16 @@ You lead this ticket. You or a builder write the change; somebody fresh judges i
 **The tool.** `TOOL` below stands for the full path of `scripts/showrunner.mjs`, seen from the folder that holds this SKILL.md (in the plugin: `skills/ticket/scripts/showrunner.mjs`). Call it with `node "TOOL" <command>`, from the folder of the user's repository. It needs Node 20 or newer. Write JSON into files in `evidence/`, which git ignores, and give the tool the name of the file.
 
 ## 1. Understand
+**Every ticket is a new one of Showrunner's own:** what the user describes now, or what the dashboard hands over. Showrunner does not work on tickets of other systems, such as ClickUp, Jira or GitHub, and never reads or changes them. If the user gives only a link or a number of one, ask them to say in their own words what they want.
+
 Read the ticket to its last line, the repository's own guidance (AGENTS.md, CLAUDE.md) and the code it touches. A large or unclear ticket goes to a planner first (`../../agents/planner.md`, seen from this folder). Ask the user only what neither the ticket nor the code answers and what would change the result.
 
 ## 2. Begin
 Stand on a new branch for this ticket, made from the newest base. If the folder holds work that is not committed, ask the user or use a worktree; never put it away yourself. Write `evidence/ticket.json`:
 ```json
-{"title":"Customers see only their own orders","ticket":"SHOP-12","base":"main","criteria":[{"text":"A customer sees all of their own orders"},{"text":"A customer cannot open the order of somebody else","refuses":true}]}
+{"title":"Customers see only their own orders","base":"main","criteria":[{"text":"A customer sees all of their own orders"},{"text":"A customer cannot open the order of somebody else","refuses":true}]}
 ```
-Each criterion can be tried on the running app, and at least one says what must be refused. Then `node "TOOL" start evidence/ticket.json`.
+If the dashboard gave the ticket a number, such as T-12, add it as `"ticket":"T-12"`. Each criterion can be tried on the running app, and at least one says what must be refused. Then `node "TOOL" start evidence/ticket.json`.
 
 ## 3. Build
 Reproduce a bug before you repair it. Follow the style that is there, change only what the ticket needs, add tests for it, and commit. For a hard ticket hand the building to one builder (`../../agents/builder.md`), never to two at a time.

@@ -3,10 +3,10 @@ import type { StoredEvent } from "../../contracts/events.ts";
 import type { Link, Order, Source, Summary } from "../explorer/src/source.ts";
 
 export async function call<T = any>(what: string, body: object = {}): Promise<T> {
-  let r: Response; try { r = await fetch(`/api/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { throw new Error("Showrunner is not running any more. Start it again in the terminal"); }
-  const a = await r.json().catch(() => null); if (!r.ok || !a) throw new Error(a?.error ?? "Open Showrunner with the address that the terminal shows"); return a as T;
+  let r: Response; try { r = await fetch(`/api/${what}`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }); } catch { throw new Error("Showrunner is not running any more. Open it again with /showrunner in Claude Code"); }
+  const a = await r.json().catch(() => null); if (!r.ok || !a) throw new Error(a?.error ?? "Open Showrunner again with /showrunner in Claude Code"); return a as T;
 }
-const read = async <T>(what: string): Promise<T> => { const r = await fetch(`/api/${what}`, { cache: "no-store" }); if (!r.ok) throw new Error(r.status === 401 ? "Open Showrunner with the address that the terminal shows" : "Not here"); return r.json() as Promise<T>; };
+const read = async <T>(what: string): Promise<T> => { const r = await fetch(`/api/${what}`, { cache: "no-store" }); if (!r.ok) throw new Error(r.status === 401 ? "Open Showrunner again with /showrunner in Claude Code" : "Not here"); return r.json() as Promise<T>; };
 
 const live = new EventSource("/api/live"); let state: Link = "offline"; const links = new Set<(l: Link) => void>();
 const say = (l: Link) => { state = l; links.forEach(f => f(l)); }; live.addEventListener("hello", () => say("live")); live.addEventListener("error", () => say("offline"));

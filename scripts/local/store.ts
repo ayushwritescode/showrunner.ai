@@ -11,7 +11,7 @@ export interface Shop { id: string; name: string; folder: string; base: string; 
   /** settings files that the developer allowed to be copied; not there: not asked yet */ settings?: string[]; /** how it is installed, started and tested, as a ticket found out */ how?: string; /** the developer wrote that, so no ticket overwrites it */ own?: boolean }
 export type Where = "here" | "cloud";
 export interface Ticket {
-  workflow: string; ticket: string; title: string; text: string; project: string; kind: Kind; where: Where; url?: string; added: string;
+  workflow: string; ticket: string; title: string; text: string; project: string; kind: Kind; where: Where; /** only on tickets from before, which could come from another system */ url?: string; added: string;
   branch: string; folder: string; attempt: number; /** the agent's own conversation, to go on with it */ session?: string;
   /** what the agent said last, when it stopped before it was ready */ said?: string; /** the text for the pull request */ request?: string; pull?: string; started?: string; finished?: string; wants?: Want; /** the agent's process, while it is at work */ pid?: number;
   /** how often it was cut off and went on by itself */ cut?: number; /** what the developer might expect in the copy, and is not there */ missing?: string[];
@@ -56,15 +56,15 @@ export function summary(id: string): Summary {
     role: w.lastActivity ?? null, activity: w.lastActivity ?? null, attempt: a?.ordinal ?? 0, run: w.runs.length, corrections: w.corrections, failures: w.nodes.some(n => n.status === "failed"), incomplete: w.incomplete.length > 0,
     added_at: t.added, started_at: t.started ?? null, finished_at: t.finished ?? null, last_received: w.lastReceived!, cursor: w.cursor, agents: currentAgents(w), kind: t.kind };
 }
-/** SHOP-12 stays what it is; a ticket without a number gets the next one. */
-export function make(p: { ticket?: string; title: string; text: string; project: string; kind: Kind; where: Where; url?: string }): Ticket {
-  const used = [...tickets.values()].map(t => Number(/^T-(\d+)$/.exec(t.ticket)?.[1] ?? 0)), ticket = p.ticket || `T-${Math.max(0, ...used) + 1}`, base = `wf-${ticket.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 50)}`;
+/** Every ticket is made here and gets the next number. */
+export function make(p: { title: string; text: string; project: string; kind: Kind; where: Where }): Ticket {
+  const used = [...tickets.values()].map(t => Number(/^T-(\d+)$/.exec(t.ticket)?.[1] ?? 0)), ticket = `T-${Math.max(0, ...used) + 1}`, base = `wf-${ticket}`;
   let n = 1; while (tickets.has(`${base}-${n}`)) n++;
   const workflow = `${base}-${n}`, words = p.title.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40).replace(/-+$/, "");
   // A session in the cloud may push only to branches that begin with claude/.
-  const branch = `${p.where === "cloud" ? "claude" : "ticket"}/${[workflow.slice(3).toLowerCase().replace(/\.+$|\.(?=\.)/g, ""), words].filter(Boolean).join("-")}`;
+  const branch = `${p.where === "cloud" ? "claude" : "ticket"}/${[workflow.slice(3).toLowerCase(), words].filter(Boolean).join("-")}`;
   const t: Ticket = { ...p, ticket, workflow, branch, folder: join(HOME, "work", workflow), attempt: 0, added: new Date().toISOString() };
   mkdirSync(place(workflow), { recursive: true, mode: 0o700 }); tickets.set(workflow, t); events.set(workflow, []); keep(t);
-  const no = add(workflow, { source: "factory", type: "workflow.queued", data: { ticket, title: t.title, project: t.project, kind: t.kind, cycle: 1, ...(t.url && { ticket_url: t.url }) } }); if (no) { tickets.delete(workflow); events.delete(workflow); throw new Error(no); }
+  const no = add(workflow, { source: "factory", type: "workflow.queued", data: { ticket, title: t.title, project: t.project, kind: t.kind, cycle: 1 } }); if (no) { tickets.delete(workflow); events.delete(workflow); throw new Error(no); }
   return t;
 }

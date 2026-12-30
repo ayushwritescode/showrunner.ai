@@ -11,7 +11,6 @@ interface Offer { name: string; live: boolean }
 interface Tool { id: string; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; install?: string; signIn?: string }
 interface State { projects: Project[]; here?: string; tools: Tool[]; installing: { id: string; name: string; failed?: string } | null; busy: string[]; ready: boolean }
 interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; missing: string[]; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
-interface Issue { ticket: string; title: string; text: string; url: string; bug: boolean }
 
 function useLocal() {
   const [s, set] = useState<State | null>(null), [no, setNo] = useState("");
@@ -64,6 +63,8 @@ export function SetUp() {
       {s.projects.length ? <ul className="tools-list">{s.projects.map(p => <li key={p.id} className="ok"><Icon name="check" /><div><b>{p.name}</b><small>{p.folder}</small><small>Tickets start from {p.base}{p.github ? `, on GitHub as ${p.github}` : ", not on GitHub"}</small><About p={p} /></div><button onClick={() => void act("drop", () => call("drop-project", { id: p.id }))}>Take out</button></li>)}</ul> : <p>Which code should tickets be built in? Your own folder stays untouched: each ticket gets a copy and a branch of its own.</p>}
       <form className="line" onSubmit={e => { e.preventDefault(); void act("project", async () => { await call("project", { folder }); setFolder(""); }); }}>
         <label className="grow">Folder of a Git repository<input value={folder} onChange={e => setFolder(e.target.value)} placeholder="Its full path" required /></label><button className={s.projects.length ? "" : "main"} disabled={!!busy}>Add</button></form></section>
+    <section className="card"><h2>Stop</h2><p>Showrunner goes on running on this computer until you stop it. An agent at work is then put on hold, and can go on at the next start.</p>
+      <p><button disabled={!!busy} onClick={() => void act("quit", () => call("quit"))}>Stop Showrunner</button></p></section>
     {wrong && <Wrong>{wrong}</Wrong>}
   </div>;
 }
@@ -95,36 +96,26 @@ export function NewTicket() {
   return <><button className="main" onClick={() => { setShown(true); box.current?.showModal(); }}><Icon name="ticket" />New ticket</button>
     <dialog ref={box} className="wide" aria-label="New ticket"><h2>New ticket</h2>{!s ? <p>Loading…</p> : !s.ready ? <><Missing s={s} /><button onClick={() => box.current?.close()}>Back</button></> : !s.projects.length ? <Which /> : shown && <Form s={s} back={() => box.current?.close()} />}</dialog></>;
 }
-const LINK = /^https:\/\/\S+$/;
 function Form({ s, back }: { s: State; back?: () => void }) {
-  const { busy, no, act } = useAct(), [found, setFound] = useState<{ list: Issue[]; from: string[] } | null>(null), [ask, setAsk] = useState<{ project: string; offers: Offer[] } | null>(null), [files, setFiles] = useState<string[] | null>(null);
-  const [f, set] = useState({ project: "", title: "", text: "", ticket: "", url: "", kind: "development", where: "here" }), p = s.projects.find(x => x.id === f.project) ?? s.projects.find(x => x.id === s.here) ?? s.projects[0]!, put = (x: Partial<typeof f>) => set(o => ({ ...o, ...x }));
-  const gh = s.tools.find(t => t.id === "gh"), hub = !!p.github && !!gh?.installed && gh.signedIn !== false, link = LINK.test(f.title.trim());
+  const { busy, no, act } = useAct(), [ask, setAsk] = useState<{ project: string; offers: Offer[] } | null>(null), [files, setFiles] = useState<string[] | null>(null);
+  const [f, set] = useState({ project: "", title: "", text: "", kind: "development", where: "here" }), p = s.projects.find(x => x.id === f.project) ?? s.projects.find(x => x.id === s.here) ?? s.projects[0]!, put = (x: Partial<typeof f>) => set(o => ({ ...o, ...x }));
   // Asked once for each project, and only when there is something to ask about.
   const open = p.settings === undefined, here = f.where === "here"; useEffect(() => { if (!open) return; let on = true; setFiles(null); void call<Offer[]>("settings", { project: p.id }).then(offers => { if (on) setAsk({ project: p.id, offers }); }, () => {}); return () => { on = false; }; }, [open, p.id]);
-  const question = here && open && ask?.project === p.id && ask.offers.length > 0, take = (i: Issue) => put({ title: i.title, text: i.text, ticket: i.ticket, url: i.url, kind: i.bug ? "bug" : "development" });
+  const question = here && open && ask?.project === p.id && ask.offers.length > 0;
   const send = (start: boolean) => act("ticket", async () => { if (question && files) await call("settings", { project: p.id, files }); const r = await call<{ workflow: string }>("ticket", { ...f, project: p.id, start }); back?.(); location.search = `?org=local&workflow=${encodeURIComponent(r.workflow)}`; });
-  const read = (url: string) => act("read", async () => take(await call<Issue>("read", { url })));
-  // GitHub answers at once, through its own program. The rest is looked up by Claude, with the connections it has already.
-  const look = () => act("look", async () => { const l: Issue[] = hub ? await call<Issue[]>("issues", { project: p.id }).catch(() => []) : []; if (l.length) setFound({ list: l, from: ["GitHub"] });
-    try { const r = await call<{ systems: string[]; tickets: Issue[] }>("mine"); setFound({ list: [...l, ...r.tickets.filter(t => !l.some(x => x.url === t.url))], from: [...new Set([...(l.length ? ["GitHub"] : []), ...r.systems])] }); } catch (e) { if (!l.length) throw e; } });
-  return <form className="fields" onSubmit={(e: FormEvent) => { e.preventDefault(); void (link ? read(f.title.trim()) : send(true)); }}>
-    {s.projects.length > 1 && <label>Project<select value={p.id} onChange={e => { put({ project: e.target.value }); setFound(null); }}>{s.projects.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
-    <label>What do you want?<input value={f.title} maxLength={500} onChange={e => put({ title: e.target.value })} placeholder="Say it in your own words, or paste the link of a ticket" required /></label>
-    {found && found.list.length > 0 && <label>Your open tickets{found.from.length > 0 && ` in ${found.from.join(", ")}`}<select value={f.url} disabled={busy === "read"} onChange={e => { const i = found.list.find(i => i.url === e.target.value); if (i) { take(i); if (!i.text) void read(i.url); } }}><option value="" disabled>Choose one</option>{found.list.map(i => <option key={i.url} value={i.url}>{i.ticket}: {i.title}</option>)}</select></label>}
-    {found && !found.list.length && busy !== "look" && <p><small>{found.from.length ? `No open ticket is assigned to you in ${found.from.join(", ")}.` : "Claude has no ticket system connected, or did not reach it just now. You can connect one in Claude's settings under Connectors, or simply write what you want."}</small></p>}
-    {(!found || busy === "look") && <p><button type="button" disabled={!!busy} onClick={() => void look()}>{busy === "look" ? "Claude is looking for your tickets. This can take a minute…" : "Find my open tickets"}</button></p>}
-    {busy === "read" && <p role="status"><small>Claude is reading the ticket. This can take a minute…</small></p>}
-    {!link && <label>More about it<textarea rows={back ? 6 : 5} value={f.text} onChange={e => put({ text: e.target.value })} placeholder="What happens now, what should happen, and how you would notice that it works" /></label>}
-    {question && !link && <Files offers={ask!.offers} value={files} put={setFiles} />}
+  return <form className="fields" onSubmit={(e: FormEvent) => { e.preventDefault(); void send(true); }}>
+    {s.projects.length > 1 && <label>Project<select value={p.id} onChange={e => put({ project: e.target.value })}>{s.projects.map(x => <option key={x.id} value={x.id}>{x.name}</option>)}</select></label>}
+    <label>What do you want?<input value={f.title} maxLength={500} onChange={e => put({ title: e.target.value })} placeholder="Say it in your own words" required /></label>
+    <label>More about it<textarea rows={back ? 6 : 5} value={f.text} onChange={e => put({ text: e.target.value })} placeholder="What happens now, what should happen, and how you would notice that it works" /></label>
+    {question && <Files offers={ask!.offers} value={files} put={setFiles} />}
     <details><summary>More choices</summary><div className="fields">
-      <div className="line"><label>Kind<select value={f.kind} onChange={e => put({ kind: e.target.value })}>{QUEUES.map(q => <option key={q.key} value={q.key}>{q.one}</option>)}</select></label><label>Number, if it has one<input value={f.ticket} maxLength={40} onChange={e => put({ ticket: e.target.value })} placeholder="SHOP-12" /></label></div>
+      <label>Kind<select value={f.kind} onChange={e => put({ kind: e.target.value })}>{QUEUES.map(q => <option key={q.key} value={q.key}>{q.one}</option>)}</select></label>
       <fieldset className="field"><legend>Where does the agent work?</legend>
         <label className="tick"><input type="radio" name="where" checked={here} onChange={() => put({ where: "here" })} />On this computer, in a copy of its own</label>
         <label className="tick"><input type="radio" name="where" disabled={!p.github} checked={!here} onChange={() => put({ where: "cloud" })} />In the cloud, in your Claude account{!p.github && " (needs a project on GitHub)"}</label></fieldset></div></details>
-    <p><small>{s.projects.length === 1 && <>Project: <b>{p.name}</b>. </>}{here ? "The agent may run commands and change files in its copy without asking. It cannot push; you do that with a button. Read a ticket that a stranger wrote before you start it." : "A window opens that starts the session. You follow it in Claude; here you see the pull request."}</small></p>
+    <p><small>{s.projects.length === 1 && <>Project: <b>{p.name}</b>. </>}{here ? "The agent may run commands and change files in its copy without asking. It cannot push; you do that with a button." : "A window opens that starts the session. You follow it in Claude; here you see the pull request."}</small></p>
     {no && <Wrong>{no}</Wrong>}
-    <div className="line">{back && <button type="button" onClick={back}>Back</button>}{!link && <button type="button" disabled={!!busy || !f.title.trim()} onClick={() => void send(false)}>Save for later</button>}<button className="main" disabled={!!busy || (!link && question && !files)} title={!link && question && !files ? "Answer the question about the settings files first" : undefined}>{link ? "Read this ticket" : "Start"}</button></div></form>;
+    <div className="line">{back && <button type="button" onClick={back}>Back</button>}<button type="button" disabled={!!busy || !f.title.trim()} onClick={() => void send(false)}>Save for later</button><button className="main" disabled={!!busy || (question && !files)} title={question && !files ? "Answer the question about the settings files first" : undefined}>Start</button></div></form>;
 }
 
 const WHO: Record<string, string> = { agent: "Agent", does: "", reviewer: "Reviewer", "reviewer does": "Reviewer", error: "Error" };

@@ -20,10 +20,11 @@ export function find(name: string): Program | null {
     if (existsSync(cmd)) { const m = /"%(?:~dp0|dp0%)\\?([^"%]+\.(exe|js|mjs|cjs))"/i.exec(readFileSync(cmd, "utf8").replace(/"%_prog%"/g, "")), f = m && join(d, m[1]!);
       if (f && existsSync(f)) return m![2]!.toLowerCase() === "exe" ? { file: f, first: [] } : { file: process.execPath, first: [f] }; }
   }
-  return null;
+  // Claude Code itself opened Showrunner, and is not in the PATH, as with the desktop app.
+  const own = process.env.CLAUDE_CODE_EXECPATH; return name === "claude" && own && /[\\/]claude(\.exe)?$/i.test(own) && existsSync(own) ? { file: own, first: [] } : null;
 }
 /** The surroundings of a program we start: ours, without the marks that say "you run inside another agent". */
-export const surroundings = (more: Record<string, string> = {}) => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_CODE_|CLAUDE_AGENT|CLAUDE_PLUGIN|SHOWRUNNER_)/i.test(k))) as Record<string, string>;
+export const surroundings = (more: Record<string, string> = {}) => { const e = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDECODE$|CLAUDE_PID$|CLAUDE_EFFORT$|CLAUDE_CODE_|CLAUDE_AGENT|CLAUDE_PLUGIN|SHOWRUNNER_)/i.test(k))) as Record<string, string>;
   const path = Object.keys(e).find(k => k.toUpperCase() === "PATH") ?? "PATH"; return { ...e, [path]: [e[path], ...ALSO].filter(Boolean).join(delimiter), ...more }; };
 /** Runs a program to its end, without standing still meanwhile. */
 export const later = (name: string, args: string[], cwd?: string, ms = 60_000, more: Record<string, string> = {}) => new Promise<{ ok: boolean; out: string }>(done => {
@@ -60,7 +61,7 @@ export const TOOLS: Known[] = [
   { id: "git", name: "Git", why: "Keeps each ticket on a branch of its own", needed: true, site: "https://git-scm.com/downloads", ...(win ? { install: WINGET("Git.Git") } : mac ? { install: BREW("git") } : {}) },
   { id: "claude", name: "Claude Code", why: "The agent that builds and reviews", needed: true, site: "https://claude.com/claude-code", install: ["npm", ["install", "-g", "@anthropic-ai/claude-code"]], signIn: ["auth", "login"],
     signedIn: async () => { try { return JSON.parse((await later("claude", ["auth", "status"], undefined, 20_000)).out).loggedIn === true; } catch { return false; } } },
-  { id: "gh", name: "GitHub", why: "Brings in issues and opens pull requests. Without it everything else still works", needed: false, site: "https://cli.github.com", ...(win ? { install: WINGET("GitHub.cli") } : mac ? { install: BREW("gh") } : {}),
+  { id: "gh", name: "GitHub", why: "Opens pull requests. Without it everything else still works", needed: false, site: "https://cli.github.com", ...(win ? { install: WINGET("GitHub.cli") } : mac ? { install: BREW("gh") } : {}),
     signIn: ["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"], signedIn: async () => (await later("gh", ["auth", "status", "--hostname", "github.com"], undefined, 20_000)).ok },
 ];
 export const look = (): Promise<Tool[]> => Promise.all(TOOLS.map(async t => { const installed = !!find(t.id), [v, signedIn] = installed ? await Promise.all([later(t.id, ["--version"], undefined, 20_000), t.signedIn?.()]) : [null, false];

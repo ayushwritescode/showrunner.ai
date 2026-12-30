@@ -59,6 +59,7 @@ test("the guard: silent without a ticket, and with one only this branch goes out
 test("the plugin: both manifests agree, and every file the skill names is there", () => {
   const json = (f: string) => JSON.parse(readFileSync(join(PLUGIN, f), "utf8")), a = json(".claude-plugin/plugin.json"), b = json("plugin.json"); assert.deepEqual([a.name, a.version], [b.name, b.version]);
   const skill = readFileSync(join(PLUGIN, "skills/ticket/SKILL.md"), "utf8"); assert.match(skill, /^---\nname: ticket\ndescription: [^:\n]+\n---\n/);
+  const open = readFileSync(join(PLUGIN, "skills/showrunner/SKILL.md"), "utf8"); assert.match(open, /^---\nname: showrunner\ndescription: [^:\n]+\nallowed-tools: [^\n]+\n---\n/); assert.match(open, /node "\$\{CLAUDE_PLUGIN_ROOT\}\/app\/showrunner\.mjs" open/); assert.ok(existsSync(join(PLUGIN, "app/showrunner.mjs")));
   for (const f of readdirSync(join(PLUGIN, "agents"))) { const text = readFileSync(join(PLUGIN, "agents", f), "utf8"), role = readRole(f.slice(0, -3), text); assert.ok(role?.about, f); assert.doesNotMatch(text, /factory\.mjs|up\.sh/, f); assert.ok(skill.includes(f.slice(0, -3)), f); }
   assert.match(json("hooks/hooks.json").hooks.PreToolUse[0].hooks[0].command, /skills\/ticket\/scripts\/showrunner\.mjs" guard$/); assert.ok(existsSync(TOOL));
 });

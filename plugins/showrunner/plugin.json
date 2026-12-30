@@ -1,7 +1,7 @@
 {
   "name": "showrunner",
-  "version": "0.2.2",
-  "description": "One ticket on your own computer: criteria first, a change on its own branch, tests, then fresh reviewers who try the running app. Ready only when all of it belongs to the same commit.",
+  "version": "0.3.0",
+  "description": "A dashboard on your own computer: write a ticket, an agent builds it on a branch of its own, fresh reviewers try the running app, and you decide about the pull request.",
   "author": { "name": "Showrunner" },
   "license": "Apache-2.0"
 }

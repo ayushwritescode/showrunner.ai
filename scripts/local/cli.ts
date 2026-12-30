@@ -7,7 +7,6 @@ import { redact } from "../../contracts/redact.ts";
 import { judges, triesTheApp } from "../../contracts/roles.ts";
 import { forbidden } from "../factory/guard.ts";
 import { check as rules } from "../factory/rules.ts";
-import { onlyReads } from "./reads.ts";
 import { finished, judged, judging, working, type Round } from "./report.ts";
 
 interface Point { id: string; text: string; refuses: boolean }
@@ -82,9 +81,6 @@ function main(): number {
       console.log([`${t.title} (${t.branch}, from ${t.base}), rounds of corrections: ${t.rounds}`, ...t.criteria.map(c => `  ${c.id} ${c.text}`), ...Object.entries(t.tests).map(([c, x]) => `  Test ${x.ok ? "passed" : "failed"} on ${x.head.slice(0, 7)}: ${c}`), ...Object.values(t.reviews).flatMap(r => [`  ${r.role} ${r.verdict} on ${r.head.slice(0, 7)}`, ...r.findings.map(f => `    - ${f}`)]), no.length ? `Still open:\n${no.map(x => `  - ${x}`).join("\n")}` : "Ready for a pull request"].join("\n")); return 0; }
     case "ready": { const t = mine(), no = open(t); if (no.length) { no.forEach(x => console.error(x)); return 1; } finished(t); keep(t); console.log(words(t)); return 0; }
     case "done": rmSync(file(), { force: true }); console.log("Closed. The guard is off here"); return 0;
-    case "reads": { // The hook of the run that looks for tickets: an answer always comes, and without a clear yes it is no
-      let ok = false; try { ok = onlyReads(String(JSON.parse(stdin())?.tool_name ?? "")); } catch { /* no */ }
-      console.log(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: ok ? "allow" : "deny", permissionDecisionReason: ok ? "It only reads" : "Here only reading in ticket systems is allowed" } })); return 0; }
     case "guard": { // The hook before each command. Without an open ticket it is never in the way
       let why: string | null = null; try { const i = JSON.parse(stdin()), t = load(i?.cwd || "."); if (t) { const run = String(i?.tool_input?.command ?? ""), who = roleOf(i?.agent_type ?? "");
         why = who && !judges(who) && /showrunner\.mjs["']?\s+verdict\b/.test(run) ? "Who built a change does not judge it" : forbidden(run, t.branch, who); why &&= local(why); } } catch { /* no repository, or not readable */ }
