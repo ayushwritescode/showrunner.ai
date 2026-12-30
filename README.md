@@ -92,6 +92,8 @@ In a session of Claude Code, once:
 /plugin install showrunner --marketplace ayushwritescode/showrunner.ai
 /reload-plugins
 ```
+An older Claude Code does not know `--marketplace`. There it is `/plugin marketplace add ayushwritescode/showrunner.ai`, then `/plugin install showrunner@showrunner`.
+
 And from then on, in the folder of your repository:
 ```
 /showrunner

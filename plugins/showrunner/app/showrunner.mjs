@@ -1264,7 +1264,7 @@ if (process.argv[2] === "cloud") {
 async function openIt() {
   need(!process.env.SHOWRUNNER_ATTEMPT, "An agent at work on a ticket does not open the dashboard");
   need(process.env.CLAUDE_CODE_REMOTE !== "true", "This session runs in the cloud. The dashboard opens only on your own computer");
-  let is = await there(), more = "";
+  let is = await there(), more = "", stays = "It goes on running when this conversation ends";
   if (typeof is === "object" && VERSION.localeCompare(is.version, "en", { numeric: true }) > 0) {
     if ((await tell("state")).busy.length) more = " An agent is at work, so the version from before the update goes on. Open it again later to get the new one.";
     else {
@@ -1273,8 +1273,10 @@ async function openIt() {
     }
   }
   if (is === "nobody") {
-    if (process.platform === "win32" && process.env.CLAUDECODE && byWindows()) is = await until((w) => typeof w === "object", 60);
+    const inside = process.platform === "win32" && !!process.env.CLAUDECODE;
+    if (inside && byWindows()) is = await until((w) => typeof w === "object", 60);
     if (is === "nobody") {
+      if (inside) stays = "It may end together with this conversation";
       behind();
       is = await until((w) => typeof w === "object");
     }
@@ -1283,7 +1285,7 @@ async function openIt() {
   need(is !== "other", TAKEN);
   const at = process.cwd(), project2 = at.startsWith(HOME) ? null : await tell("project", { folder: at }).catch(() => null);
   show();
-  return `Showrunner is open in the browser${project2 ? `, with the project ${project2.name}` : ". It asks there which code to use if it does not know yet"}. It goes on running when this conversation ends.${more}`;
+  return `Showrunner is open in the browser${project2 ? `, with the project ${project2.name}` : ". It asks there which code to use if it does not know yet"}. ${stays}.${more}`;
 }
 function behind() {
   const log = openSync2(join5(HOME, "log.txt"), "w", 384);

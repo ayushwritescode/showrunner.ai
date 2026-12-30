@@ -63,13 +63,13 @@ if (process.argv[2] === "cloud") { // In a window of its own: Claude starts a se
 /** Starts the dashboard, unless it is running, and shows it. It goes on when the conversation that asked for it has ended. */
 async function openIt(): Promise<string> {
   need(!process.env.SHOWRUNNER_ATTEMPT, "An agent at work on a ticket does not open the dashboard"); need(process.env.CLAUDE_CODE_REMOTE !== "true", "This session runs in the cloud. The dashboard opens only on your own computer");
-  let is = await there(), more = "";
+  let is = await there(), more = "", stays = "It goes on running when this conversation ends";
   if (typeof is === "object" && VERSION.localeCompare(is.version, "en", { numeric: true }) > 0) { // after an update
     if ((await tell("state")).busy.length) more = " An agent is at work, so the version from before the update goes on. Open it again later to get the new one."; else { await tell("quit"); is = await until(w => w === "nobody"); } }
-  if (is === "nobody") { if (process.platform === "win32" && process.env.CLAUDECODE && byWindows()) is = await until(w => typeof w === "object", 60); if (is === "nobody") { behind(); is = await until(w => typeof w === "object"); } need(is !== "nobody", `Showrunner did not start. What it said stands in ${join(HOME, "log.txt")}`); }
+  if (is === "nobody") { const inside = process.platform === "win32" && !!process.env.CLAUDECODE; if (inside && byWindows()) is = await until(w => typeof w === "object", 60); if (is === "nobody") { if (inside) stays = "It may end together with this conversation"; behind(); is = await until(w => typeof w === "object"); } need(is !== "nobody", `Showrunner did not start. What it said stands in ${join(HOME, "log.txt")}`); }
   need(is !== "other", TAKEN);
   const at = process.cwd(), project = at.startsWith(HOME) ? null : await tell("project", { folder: at }).catch(() => null); show();
-  return `Showrunner is open in the browser${project ? `, with the project ${project.name}` : ". It asks there which code to use if it does not know yet"}. It goes on running when this conversation ends.${more}`;
+  return `Showrunner is open in the browser${project ? `, with the project ${project.name}` : ". It asks there which code to use if it does not know yet"}. ${stays}.${more}`;
 }
 /** Starts the program behind the dashboard, without a window. */
 function behind() { const log = openSync(join(HOME, "log.txt"), "w", 0o600); spawn(process.execPath, [ME, "background"], { cwd: HOME, detached: true, windowsHide: true, stdio: ["ignore", log, log] }).unref(); closeSync(log); }
