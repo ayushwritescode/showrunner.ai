@@ -20,22 +20,23 @@ test("another program on the address is left alone, and never gets the key", asy
 });
 
 const windows = () => { try { return readFileSync(join(top, "windows.txt"), "utf8").trim().split("\n"); } catch { return []; } };
-test("until set-up is done only its window opens, with a code that works once, and no ticket is made", async () => {
+test("until set-up is done only its window opens, with a code that works once, and a ticket waits for it", async () => {
   const r = await run("open", { SHOWRUNNER_QUIET: "" }); assert.equal(r.code, 0, r.out); assert.match(r.out, /Set-up is open in a window of its own\. It still needs: which settings files/); for (let i = 0; i < 100 && !windows().length; i++) await new Promise(r => setTimeout(r, 100));
   const url = /^--app=(http\S+)$/.exec(windows()[0] ?? "")?.[1] ?? ""; assert.ok(url.startsWith(`${from}/?key=`), url); for (const x of [url, r.out, readFileSync(join(home, "log.txt"), "utf8")]) assert.ok(!x.includes(key()), "the key is shown to nobody");
   const first = await fetch(url, { redirect: "manual" }), second = await fetch(url, { redirect: "manual" }); assert.equal(first.status, 303); assert.ok(first.headers.get("set-cookie")?.includes("HttpOnly")); assert.equal(second.status, 403); assert.equal(second.headers.get("set-cookie"), null);
   const b = await call("begin"); assert.deepEqual([b.project.id, b.needs, b.files.map((f: any) => f.name)], ["shop", ["files"], [".env", ".env.production", "config/local.json"]]);
-  assert.match((await run(["new"], {}, shop, "Sees own orders")).out, /No ticket was made yet/); assert.match((await run("list")).out, /No open tickets/);
-  const waits = run("wait"); await call("settings", { project: "shop", files: [] }); assert.match((await waits).out, /Set-up is done/);
+  assert.match((await run(["new"], {}, top, "Sees own orders")).out, /^T-1 is made, .* It begins by itself when set-up is done, .* which settings files/); assert.match((await run(["new"], {}, shop, "Not this one")).out, /^T-2 is made/); assert.match((await run(["hold", "T-2"])).out, /On hold/);
+  const t = await call("more", { workflow: "wf-T-1-1" }); assert.deepEqual([t.folder, t.output], [null, []], "nothing began yet"); const waits = run(["wait", "T-1"]); await call("settings", { project: "shop", files: [] }); assert.match((await waits).out, /^T-1 is checked and ready/);
+  assert.match((await run("list")).out, /^T-2 {2}On hold/m, "what was held stays held"); for (const n of ["T-1", "T-2"]) await run(["cancel", n]);
 });
 
 test("after that no window opens, and a ticket is made, answered and brought back in the conversation", async () => {
   const was = windows().length; assert.match((await run("open", { SHOWRUNNER_QUIET: "" })).out, /Set-up is done, for the project shop\. Ask/);
   assert.equal((await run(["new"], {}, shop, "https://app.example.com/t/1")).code, 1); assert.match((await run("list")).out, /No open tickets/);
-  const r = await run(["new", "--kind", "bug"], { SHOWRUNNER_QUIET: "" }, top, 'ASK about "own" orders & $HOME `x` ä\nBob sees 100 % of them\n'); assert.match(r.out, /^T-1 is made, in the project shop\. An agent begins now/); assert.equal(windows().length, was, "no window");
-  assert.match((await run("list")).out, /^T-1 {2}\S.* {2}shop {2}ASK about "own" orders & \$HOME `x` ä/); const t = (await call("more", { workflow: "wf-T-1-1" })); assert.equal(t.text, "Bob sees 100 % of them");
-  assert.match((await run(["wait", "T-1"])).out, /^T-1 waits for the user\. Should cancelled orders be shown\?/); assert.match((await run(["answer", "T-1"], {}, shop, "Yes, them too")).out, /goes on/);
-  const done = (await run(["wait", "t-1"])).out; assert.match(done, /^T-1 is checked and ready\. Nothing is pushed yet\. Branch: ticket\//); assert.match(done, /Seen working/); assert.match((await run(["pull", "T-1"])).out, /Pull request: https:\/\/github\.com\/ann\/shop\/pull\/5/); assert.match((await run(["cancel", "T-1"])).out, /Cancelled/);
+  const r = await run(["new", "--kind", "bug"], { SHOWRUNNER_QUIET: "" }, top, 'ASK about "own" orders & $HOME `x` ä\nBob sees 100 % of them\n'); assert.match(r.out, /^T-3 is made, in the project shop\. An agent begins now/); assert.equal(windows().length, was, "no window");
+  assert.match((await run("list")).out, /^T-3 {2}\S.* {2}shop {2}ASK about "own" orders & \$HOME `x` ä/); const t = (await call("more", { workflow: "wf-T-3-1" })); assert.equal(t.text, "Bob sees 100 % of them");
+  assert.match((await run(["wait", "T-3"])).out, /^T-3 waits for the user\. Should cancelled orders be shown\?/); assert.match((await run(["answer", "T-3"], {}, shop, "Yes, them too")).out, /goes on/);
+  const done = (await run(["wait", "t-3"])).out; assert.match(done, /^T-3 is checked and ready\. Nothing is pushed yet\. Branch: ticket\//); assert.match(done, /Seen working/); assert.match((await run("list")).out, /^T-3 {2}Checked and ready/m); assert.match((await run(["pull", "T-3"])).out, /Pull request: https:\/\/github\.com\/ann\/shop\/pull\/5/); assert.match((await run(["cancel", "T-3"])).out, /Cancelled/);
   assert.match((await run(["wait", "T-9"])).out, /no ticket T-9/); assert.match((await run("dashboard", { SHOWRUNNER_QUIET: "" })).out, /dashboard is open in a window/);
 });
 

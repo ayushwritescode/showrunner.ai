@@ -119,8 +119,8 @@ export function pump() {
   const room = Math.max(1, Number(process.env.SHOWRUNNER_AT_ONCE) || 1);
   for (const t of [...tickets.values()].filter(t => t.wants && t.where === "here" && !busy(t.workflow)).sort((a, b) => a.added.localeCompare(b.added))) { if (jobs.size + starting.size >= room) return; void begin(t); }
 }
-export function want(t: Ticket, fresh: boolean, words?: string, cut = 0) { if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket"); if (fresh) delete t.session; t.cut = cut; t.wants = { fresh, ...(words && { words }) }; keep(t); if (t.attempt || stateOf(t.workflow) !== "Queued") state(t, "Queued"); pump(); }
-export function hold(t: Ticket) { const was = t.wants; delete t.wants; keep(t); const j = jobs.get(t.workflow); if (j) { j.stopped = true; end(j.p); } else if (was || stateOf(t.workflow) === "Queued") state(t, "On hold", "Stopped by you"); }
+export function want(t: Ticket, fresh: boolean, words?: string, cut = 0) { if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket"); if (fresh) delete t.session; delete t.waits; t.cut = cut; t.wants = { fresh, ...(words && { words }) }; keep(t); if (t.attempt || stateOf(t.workflow) !== "Queued") state(t, "Queued"); pump(); }
+export function hold(t: Ticket) { const was = t.wants; delete t.wants; delete t.waits; keep(t); const j = jobs.get(t.workflow); if (j) { j.stopped = true; end(j.p); } else if (was || stateOf(t.workflow) === "Queued") state(t, "On hold", "Stopped by you"); }
 export function stopAll() { closing = true; for (const j of jobs.values()) { j.stopped = true; end(j.p); } }
 export const output = (t: Ticket) => { const f = place(t.workflow, `output-a${t.attempt}.log`); return existsSync(f) ? readFileSync(f, "utf8").trimEnd().split("\n").slice(-200) : []; };
 

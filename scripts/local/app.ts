@@ -57,7 +57,7 @@ const page = async () => (quiet() ? "tab" : await tell("show").then(a => a.how, 
 const LACKS: Record<string, string> = { programs: "a program or a sign-in", code: "which code to use", files: "which settings files the agent may have" };
 const option = (a: string[], name: string) => { const i = a.indexOf(name); return i < 0 ? undefined : a.splice(i, 2)[1]; };
 /** Is everything there for a ticket in this folder? If not, a window opens that asks only for that. */
-async function prepared(project?: string): Promise<{ project: Shop; lacks: string; news: string }> {
+async function prepared(project?: string): Promise<{ project: Shop | null; lacks: string; news: string }> {
   const news = await running(), at = process.cwd(), b = await tell("begin", { ...(project ? { project } : at.startsWith(HOME) ? {} : { folder: at }) }).catch(e => { throw new Error(/before the update/.test(news) ? news : e.message); });
   if (!b.needs.length) { need(b.project, `This folder is no Git repository. Add --project and one of: ${b.known.join(", ")}`); return { project: b.project, lacks: "", news }; }
   return { project: b.project, lacks: b.needs.map((n: string) => LACKS[n]).join(" and "), news };
@@ -69,20 +69,20 @@ const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
 const press = (order: string) => async (a: string[]) => { const r = await rowOf(a[0]); await tell("press", { workflow: r.workflow, order }); return `${r.ticket}: ${(await rowOf(a[0])).state}`; };
 /** What /showrunner can do in a conversation. */
 const CHAT: Record<string, (a: string[]) => Promise<string>> = {
-  open: async () => { const p = await prepared(); return p.lacks ? `Set-up is open in ${await page()}. It still needs: ${p.lacks}. ${p.news}` : `Set-up is done, for the project ${p.project.name}. Ask the user what should be built. ${p.news}`; },
+  open: async () => { const p = await prepared(); return p.lacks ? `Set-up is open in ${await page()}. It still needs: ${p.lacks}. ${p.news}` : `Set-up is done, for the project ${p.project?.name}. Ask the user what should be built. ${p.news}`; },
   new: async a => { const cloud = a.includes("--cloud"), kind = option(a, "--kind"), project = option(a, "--project"), words = text(await said(a.filter(x => x !== "--cloud")), 40_000), [first = "", ...rest] = words.split("\n"); need(first, "Say what you want");
-    const p = await prepared(project); if (p.lacks) return `No ticket was made yet. Set-up is open in ${await page()}. It still needs: ${p.lacks}`;
-    const r = await tell("ticket", { project: p.project.id, title: first, text: [first.length > 200 ? first : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here" }), before = (await tell("state")).busy.filter((w: string) => w !== r.workflow).length;
+    const p = await prepared(project); if (!p.project) return `No ticket was made: this folder is no Git repository. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
+    const r = await tell("ticket", { project: p.project.id, title: first, text: [first.length > 200 ? first : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here", waits: !!p.lacks }), before = (await tell("state")).busy.filter((w: string) => w !== r.workflow).length;
+    if (p.lacks) return `${r.ticket} is made, in the project ${p.project.name}. It begins by itself when set-up is done, which is open in ${await page()} and still needs: ${p.lacks}. ${p.news}`;
     return `${r.ticket} is made, in the project ${p.project.name}. ${cloud ? "A window opens that starts the session in the cloud; it is followed there" : before ? "It begins when the one before it is done" : "An agent begins now, in a copy of the code"}. ${p.news}`; },
-  /** Comes back when a person is needed: for the ticket, or without a number when set-up is done. */
+  /** Comes back when a person is needed for the ticket. */
   wait: async a => {
-    if (!a[0]) { for (let i = 0; i < 360; i++) { need(typeof await there() === "object", "Showrunner is not running any more"); if (!(await tell("begin")).needs.length) return "Set-up is done"; await pause(5000); } return "Set-up is not finished yet"; }
     for (;;) { const r = await rowOf(a[0]), m = await tell("more", { workflow: r.workflow }), lacks = m.missing.length ? `\nNot in the agent's copy: ${m.missing.join("; ")}` : "";
       if (r.state === "Production PR") return `${r.ticket} is checked and ready. Nothing is pushed yet. Branch: ${m.branch}${m.folder ? `, in ${m.folder}` : ""}${m.pull ? `\nPull request: ${m.pull}` : ""}${lacks}\n\n${m.request ?? ""}`;
       if (r.state === "Needs attention") return `${r.ticket} waits for the user. ${m.reason ?? ""}${lacks}${m.said && m.said !== m.reason ? `\nThe agent said last:\n${m.said}` : ""}`;
       if (["On hold", "Released", "Cancelled"].includes(r.state)) return `${r.ticket}: ${r.state}. ${m.reason ?? ""}`; if (m.where === "cloud" && r.state === "Building") return `${r.ticket} runs in the cloud. Follow it at https://claude.ai/code`; await pause(2000); } },
   answer: async a => { const n = a.shift(), r = await rowOf(n); await tell("answer", { workflow: r.workflow, words: await said(a) }); return `${r.ticket} goes on`; },
-  list: async () => { if (await there() === "nobody") return "Showrunner is not running"; const l = (await rows()).filter(r => !["Released", "Cancelled"].includes(r.state)); return l.map(r => `${r.ticket}  ${r.state}  ${r.project}  ${r.title}`).join("\n") || "No open tickets"; },
+  list: async () => { if (await there() === "nobody") return "Showrunner is not running"; const l = (await rows()).filter(r => !["Released", "Cancelled"].includes(r.state)); return l.map(r => `${r.ticket}  ${r.state === "Production PR" ? "Checked and ready" : r.state}  ${r.project}  ${r.title}`).join("\n") || "No open tickets"; },
   pull: async a => { const r = await rowOf(a[0]), p = await tell("pull", { workflow: r.workflow }); return p.byHand ? `The branch is on GitHub. Create the pull request there: ${p.url}` : `Pull request: ${p.url}`; },
   hold: press("Hold"), resume: press("Resume"), cancel: press("Cancel"),
   dashboard: async () => { const news = await running(); await tell("begin", process.cwd().startsWith(HOME) ? {} : { folder: process.cwd() }).catch(() => {}); return `The dashboard is open in ${await page()}. ${news}`; },
@@ -130,7 +130,7 @@ async function stopIt(): Promise<string> { const is = await there(); if (is === 
 function serve(background: boolean) {
 let tools: Tool[] = [], looked = 0, installing: { id: string; name: string; out: string; failed?: string } | null = null, here: string | undefined;
 let looking: Promise<Tool[]> | null = null;
-const check = () => looking ??= look().then(l => { const was = JSON.stringify(tools); tools = l; looked = Date.now(); if (JSON.stringify(l) !== was) say("state", null); return l; }).finally(() => { looking = null; });
+const check = () => looking ??= look().then(l => { const was = JSON.stringify(tools); tools = l; looked = Date.now(); if (JSON.stringify(l) !== was) say("state", null); void due(); return l; }).finally(() => { looking = null; });
 const now = () => ({ projects: shops, here, tools, installing, busy: [...tickets.keys()].filter(busy), ready: tools.length > 0 && tools.filter(t => t.needed).every(t => t.installed && t.signedIn !== false) });
 const ticketOf = (b: any): Ticket => { const t = tickets.get(String(b.workflow ?? "")); need(t, "This ticket is not here"); return t; };
 const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, reason: events.get(t.workflow)?.findLast(e => e.type === "workflow.state")?.data.reason ?? null, missing: t.missing ?? [], request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
@@ -164,13 +164,13 @@ const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
   folders: () => { try { const l = Object.keys(JSON.parse(readFileSync(join(process.env.CLAUDE_CONFIG_DIR || homedir(), ".claude.json"), "utf8")).projects ?? {}); return l.map(f => f.replace(/\\/g, "/")).filter((f, i, a) => a.indexOf(f) === i && existsSync(join(f, ".git")) && !shops.some(s => s.folder === f) && !join(f).startsWith(HOME)).slice(0, 30); } catch { return []; } },
   // Which settings files may go into the copies. Only names come and go here, never what is in a file.
   settings: async b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); const all = await offers(s.folder); if (b.files === undefined) return all;
-    need(Array.isArray(b.files) && b.files.every((f: unknown) => all.some(o => o.name === f)), "Only files from the list can be copied"); s.settings = [...new Set<string>(b.files)]; keepShops(); say("state", null); return {}; },
+    need(Array.isArray(b.files) && b.files.every((f: unknown) => all.some(o => o.name === f)), "Only files from the list can be copied"); s.settings = [...new Set<string>(b.files)]; keepShops(); say("state", null); void due(); return {}; },
   how: b => { const s = shops.find(s => s.id === b.project); need(s, "This project is not here"); s.how = text(b.how, 4000); s.own = !!s.how; if (!s.how) delete s.how; keepShops(); say("state", null); return {}; },
   "drop-project": b => { const i = shops.findIndex(s => s.id === b.id); need(i >= 0, "This project is not here"); need(![...tickets.values()].some(t => t.project === b.id && !["Released", "Cancelled"].includes(stateOf(t.workflow))), "Finish or cancel its tickets first"); shops.splice(i, 1); keepShops(); say("state", null); return {}; },
   // Showrunner works only on tickets that are made here, never on those of another system.
   ticket: async b => { const s = shops.find(s => s.id === b.project), title = line(b.title, 200), kind = (KINDS as readonly string[]).includes(b.kind) ? b.kind as Kind : "development", where = b.where === "cloud" ? "cloud" as const : "here" as const;
     need(s, "Choose a project"); need(title, "Say in a few words what you want"); need(!b.ticket && !b.url && !/^https?:\/\/\S+$/.test(title), "Showrunner works only on its own tickets. Say in your own words what you want"); need(where === "here" || s.github, "Only a project on GitHub can run in the cloud");
-    const t = make({ title, text: text(b.text, 40_000), project: s.id, kind, where }); if (b.start === false) state(t, "On hold", "Not started yet"); else await go(t, true); return { workflow: t.workflow, ticket: t.ticket }; },
+    const t = make({ title, text: text(b.text, 40_000), project: s.id, kind, where }); if (b.start === false) state(t, "On hold", "Not started yet"); else if (b.waits === true) { t.waits = true; keep(t); void due(); } else await go(t, true); return { workflow: t.workflow, ticket: t.ticket }; },
   more: b => more(ticketOf(b)),
   press: async b => { const t = ticketOf(b), order = b.order as Order; if (order === "Hold") hold(t); else if (order === "Resume") await go(t, !t.session); else if (order === "Retry") await go(t, true); else if (order === "Cancel") { hold(t); state(t, "Cancelled", "Cancelled by you"); t.finished = new Date().toISOString(); keep(t); say("ticket", summary(t.workflow)); setTimeout(() => void tidy(t), 3000).unref(); } else throw new Error("Unknown"); return {}; },
   answer: b => { const t = ticketOf(b), words = text(b.words, 8000); need(words, "Write an answer first"); need(t.where === "here", "Answer in the session in the cloud"); want(t, !t.session, words); return {}; },
@@ -185,6 +185,11 @@ const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
     const p = JSON.parse(r.out)[0]; if (!p) return { news: "No pull request has been opened yet" };
     if (!t.pull) { t.request = text(p.body, 40_000); opened(t, p.url); } if (p.state === "MERGED" && stateOf(t.workflow) !== "Released") { COMMANDS.finish!(b); return { news: "It is merged" }; } if (p.state === "CLOSED") state(t, "On hold", "The pull request was closed without a merge"); return { news: p.state === "OPEN" ? "The pull request is open" : "" }; },
 };
+/** Set-up may be done now: what was asked for before that begins, without asking anybody again. */
+async function due() {
+  for (const t of tickets.values()) { const s = shops.find(s => s.id === t.project); if (!t.waits || !s || !now().ready || (s.settings === undefined && (await offers(s.folder)).length) || !t.waits) continue;
+    delete t.waits; keep(t); await go(t, true).catch(e => state(t, "Needs attention", e instanceof Error ? e.message : "It could not be started")); }
+}
 async function go(t: Ticket, fresh: boolean) {
   if (t.where === "here") return want(t, fresh);
   const s = shops.find(s => s.id === t.project); need(s, "This project is no longer in the list"); need((await later("git", ["ls-remote", "--exit-code", "origin", `refs/heads/${s.base}`], s.folder)).ok, `GitHub does not have the branch ${s.base}, or you have no access to it`);

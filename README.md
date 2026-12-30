@@ -57,7 +57,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | Starts | When you say what you want in Claude Code | By itself, when a ticket is queued in ClickUp |
 | Runs on | Your computer, or [your own Claude cloud](#run-a-ticket-in-the-cloud) | Claude's cloud, under each engineer's own account |
 | Who sees it | Only you | The whole team, on the dashboard |
-| Ends with | A checked branch, and a pull request when you press the button | The change tested on staging and an open production request |
+| Ends with | A checked branch, and a pull request when you say yes | The change tested on staging and an open production request |
 | Learns from earlier tickets | No | Yes, inside each project |
 | Needs | Node 22.18 or newer, and Claude Code. It installs what is missing | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Ready in | One plugin, one command | [A set-up in eight parts](docs/Set-up.md), by an administrator |

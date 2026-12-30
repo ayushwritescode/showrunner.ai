@@ -101,7 +101,7 @@ export function Door({ children }: { children: ReactNode }) {
   const need = b?.needs[0];
   return <main className="page"><header className="top"><div><h1>{b && !need ? "Set-up is done" : "Set up Showrunner"}</h1>{need && <p>Only what is missing. You do this once</p>}</div></header><div className="local">
     {!s || !b ? no || wrong ? <Wrong>{no || wrong}</Wrong> : <p className="empty">Looking at this computer…</p> : need === "programs" ? <Missing s={s} /> : need === "code" ? <Which /> : need === "files" ? <Ask key={b.project!.id} p={b.project!} offers={b.files} />
-      : <section className="card"><Say /><p>You can close this window. Claude tells you in the conversation when a ticket is ready or has a question.</p><p><button onClick={() => setInside(true)}>Look at the dashboard</button></p></section>}</div></main>;
+      : <section className="card"><p>You can close this window. What you already asked for begins now. For the next ticket, say in Claude Code <code>/showrunner</code> and what you want.</p><p>Claude tells you in the conversation when a ticket is ready or has a question.</p><p><button onClick={() => setInside(true)}>Look at the dashboard</button></p></section>}</div></main>;
 }
 /** The dashboard before the first ticket. */
 export const Start = () => <div className="local"><section className="card"><Say /></section></div>;

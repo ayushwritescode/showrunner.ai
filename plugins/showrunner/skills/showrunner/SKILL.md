@@ -13,7 +13,7 @@ You take the wish and bring back the result. Showrunner's own agents build it, i
 Every command is `node "${CLAUDE_PLUGIN_ROOT}/app/showrunner.mjs" <command>`, from the folder of the user's repository, with nothing before it. A command that comes back without a word was ended from outside: run it once more; before repeating `new`, look with `list` whether the ticket is there.
 
 ## Make the ticket
-**Nothing said yet?** Run `open`. If it says that set-up is done, ask what should be built.
+**Nothing said yet?** Run `open`. If it says that set-up is done, ask what should be built, to be said with `/showrunner` in front: Claude Code lets these commands run without a question only in reply to such a message.
 
 **Otherwise** hand over the user's words. The first line says in a few words what they want; below it stands everything they said about it, here too, that the agent needs, because it does not see this conversation. Add no wishes of your own.
 ```
@@ -24,7 +24,7 @@ TICKET
 ```
 Options after `new`: `--kind` with `bug`, `security`, `tests`, `infrastructure`, `incident` or `development`; `--cloud` when the user wants it to run in the cloud; `--project` when it asks for one. In PowerShell, pipe a here-string in single quotes into the command.
 
-**It says that set-up is open?** Tell the user in one sentence what the window asks for. Run `wait` in the background; when it says that set-up is done, run `new` again with the same words.
+**It says that set-up is open?** Tell the user in one sentence what the window asks for. The ticket then begins by itself; never make it a second time.
 
 **Only a link or a number of a ticket elsewhere?** Showrunner works only on tickets that are made here, never on those of ClickUp, Jira, GitHub or another system. Ask for the wish in the user's own words.
 

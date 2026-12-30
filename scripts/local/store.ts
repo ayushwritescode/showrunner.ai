@@ -13,7 +13,7 @@ export type Where = "here" | "cloud";
 export interface Ticket {
   workflow: string; ticket: string; title: string; text: string; project: string; kind: Kind; where: Where; /** only on tickets from before, which could come from another system */ url?: string; added: string;
   branch: string; folder: string; attempt: number; /** the agent's own conversation, to go on with it */ session?: string;
-  /** what the agent said last, when it stopped before it was ready */ said?: string; /** the text for the pull request */ request?: string; pull?: string; started?: string; finished?: string; wants?: Want; /** the agent's process, while it is at work */ pid?: number;
+  /** what the agent said last, when it stopped before it was ready */ said?: string; /** the text for the pull request */ request?: string; pull?: string; started?: string; finished?: string; wants?: Want; /** begins by itself when set-up is done */ waits?: true; /** the agent's process, while it is at work */ pid?: number;
   /** how often it was cut off and went on by itself */ cut?: number; /** what the developer might expect in the copy, and is not there */ missing?: string[];
 }
 /** Waits for its turn: from the beginning, or going on, perhaps with an answer. */

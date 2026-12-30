@@ -1085,6 +1085,7 @@ function pump() {
 function want(t, fresh, words, cut = 0) {
   if (busy(t.workflow)) throw new Error("An agent is already at work on this ticket");
   if (fresh) delete t.session;
+  delete t.waits;
   t.cut = cut;
   t.wants = { fresh, ...words && { words } };
   keep(t);
@@ -1094,6 +1095,7 @@ function want(t, fresh, words, cut = 0) {
 function hold(t) {
   const was = t.wants;
   delete t.wants;
+  delete t.waits;
   keep(t);
   const j = jobs.get(t.workflow);
   if (j) {
@@ -1292,26 +1294,19 @@ var press = (order) => async (a) => {
 var CHAT = {
   open: async () => {
     const p = await prepared();
-    return p.lacks ? `Set-up is open in ${await page()}. It still needs: ${p.lacks}. ${p.news}` : `Set-up is done, for the project ${p.project.name}. Ask the user what should be built. ${p.news}`;
+    return p.lacks ? `Set-up is open in ${await page()}. It still needs: ${p.lacks}. ${p.news}` : `Set-up is done, for the project ${p.project?.name}. Ask the user what should be built. ${p.news}`;
   },
   new: async (a) => {
     const cloud = a.includes("--cloud"), kind = option(a, "--kind"), project2 = option(a, "--project"), words = text2(await said(a.filter((x) => x !== "--cloud")), 4e4), [first2 = "", ...rest] = words.split("\n");
     need(first2, "Say what you want");
     const p = await prepared(project2);
-    if (p.lacks) return `No ticket was made yet. Set-up is open in ${await page()}. It still needs: ${p.lacks}`;
-    const r = await tell("ticket", { project: p.project.id, title: first2, text: [first2.length > 200 ? first2 : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here" }), before = (await tell("state")).busy.filter((w) => w !== r.workflow).length;
+    if (!p.project) return `No ticket was made: this folder is no Git repository. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
+    const r = await tell("ticket", { project: p.project.id, title: first2, text: [first2.length > 200 ? first2 : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here", waits: !!p.lacks }), before = (await tell("state")).busy.filter((w) => w !== r.workflow).length;
+    if (p.lacks) return `${r.ticket} is made, in the project ${p.project.name}. It begins by itself when set-up is done, which is open in ${await page()} and still needs: ${p.lacks}. ${p.news}`;
     return `${r.ticket} is made, in the project ${p.project.name}. ${cloud ? "A window opens that starts the session in the cloud; it is followed there" : before ? "It begins when the one before it is done" : "An agent begins now, in a copy of the code"}. ${p.news}`;
   },
-  /** Comes back when a person is needed: for the ticket, or without a number when set-up is done. */
+  /** Comes back when a person is needed for the ticket. */
   wait: async (a) => {
-    if (!a[0]) {
-      for (let i = 0; i < 360; i++) {
-        need(typeof await there() === "object", "Showrunner is not running any more");
-        if (!(await tell("begin")).needs.length) return "Set-up is done";
-        await pause(5e3);
-      }
-      return "Set-up is not finished yet";
-    }
     for (; ; ) {
       const r = await rowOf(a[0]), m = await tell("more", { workflow: r.workflow }), lacks = m.missing.length ? `
 Not in the agent's copy: ${m.missing.join("; ")}` : "";
@@ -1335,7 +1330,7 @@ ${m.said}` : ""}`;
   list: async () => {
     if (await there() === "nobody") return "Showrunner is not running";
     const l = (await rows()).filter((r) => !["Released", "Cancelled"].includes(r.state));
-    return l.map((r) => `${r.ticket}  ${r.state}  ${r.project}  ${r.title}`).join("\n") || "No open tickets";
+    return l.map((r) => `${r.ticket}  ${r.state === "Production PR" ? "Checked and ready" : r.state}  ${r.project}  ${r.title}`).join("\n") || "No open tickets";
   },
   pull: async (a) => {
     const r = await rowOf(a[0]), p = await tell("pull", { workflow: r.workflow });
@@ -1452,6 +1447,7 @@ function serve(background) {
     tools = l;
     looked = Date.now();
     if (JSON.stringify(l) !== was) say("state", null);
+    void due();
     return l;
   }).finally(() => {
     looking = null;
@@ -1573,6 +1569,7 @@ function serve(background) {
       s.settings = [...new Set(b.files)];
       keepShops();
       say("state", null);
+      void due();
       return {};
     },
     how: (b) => {
@@ -1603,7 +1600,11 @@ function serve(background) {
       need(where === "here" || s.github, "Only a project on GitHub can run in the cloud");
       const t = make({ title, text: text2(b.text, 4e4), project: s.id, kind, where });
       if (b.start === false) state(t, "On hold", "Not started yet");
-      else await go(t, true);
+      else if (b.waits === true) {
+        t.waits = true;
+        keep(t);
+        void due();
+      } else await go(t, true);
       return { workflow: t.workflow, ticket: t.ticket };
     },
     more: (b) => more(ticketOf(b)),
@@ -1673,6 +1674,15 @@ function serve(background) {
       return { news: p.state === "OPEN" ? "The pull request is open" : "" };
     }
   };
+  async function due() {
+    for (const t of tickets.values()) {
+      const s = shops.find((s2) => s2.id === t.project);
+      if (!t.waits || !s || !now().ready || s.settings === void 0 && (await offers(s.folder)).length || !t.waits) continue;
+      delete t.waits;
+      keep(t);
+      await go(t, true).catch((e) => state(t, "Needs attention", e instanceof Error ? e.message : "It could not be started"));
+    }
+  }
   async function go(t, fresh) {
     if (t.where === "here") return want(t, fresh);
     const s = shops.find((s2) => s2.id === t.project);
