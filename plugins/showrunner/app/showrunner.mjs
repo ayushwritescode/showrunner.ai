@@ -1207,7 +1207,7 @@ async function there() {
   }
 }
 async function tell(what, body = {}) {
-  const r = await fetch(`${FROM}/api/${what}`, { method: "POST", headers: { origin: FROM, cookie: `${COOKIE}=${KEY}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(6e4) }), a = await r.json();
+  const r = await fetch(`${FROM}/api/${what}`, { method: "POST", headers: { origin: FROM, cookie: `${COOKIE}=${KEY}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(["pull", "ticket", "begin"].includes(what) ? 6e5 : 6e4) }), a = await r.json();
   need(r.ok, a?.error ?? "It did not work");
   return a;
 }
@@ -1257,13 +1257,10 @@ var option = (a, name) => {
   return i < 0 ? void 0 : a.splice(i, 2)[1];
 };
 async function prepared(project2) {
-  const news = await running(), at = process.cwd(), b = await tell("begin", { ...project2 ? { project: project2 } : at.startsWith(HOME) ? {} : { folder: at } }).catch((e) => {
+  const news = await running(), b = await tell("begin", project2 ? { project: project2 } : { folder: process.cwd() }).catch((e) => {
     throw new Error(/before the update/.test(news) ? news : e.message);
   });
-  if (!b.needs.length) {
-    need(b.project, `This folder is no Git repository. Add --project and one of: ${b.known.join(", ")}`);
-    return { project: b.project, lacks: "", news };
-  }
+  need(b.project || !b.known.length, `${b.why}. Go to the folder of the code, or add --project and one of: ${b.known.join(", ")}`);
   return { project: b.project, lacks: b.needs.map((n) => LACKS[n]).join(" and "), news };
 }
 var said = async (a) => {
@@ -1300,7 +1297,7 @@ var CHAT = {
     const cloud = a.includes("--cloud"), kind = option(a, "--kind"), project2 = option(a, "--project"), words = text2(await said(a.filter((x) => x !== "--cloud")), 4e4), [first2 = "", ...rest] = words.split("\n");
     need(first2, "Say what you want");
     const p = await prepared(project2);
-    if (!p.project) return `No ticket was made: this folder is no Git repository. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
+    if (!p.project) return `No ticket was made: from this folder it is not clear which code is meant. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
     const r = await tell("ticket", { project: p.project.id, title: first2, text: [first2.length > 200 ? first2 : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here", waits: !!p.lacks }), before = (await tell("state")).busy.filter((w) => w !== r.workflow).length;
     if (p.lacks) return `${r.ticket} is made, in the project ${p.project.name}. It begins by itself when set-up is done, which is open in ${await page()} and still needs: ${p.lacks}. ${p.news}`;
     return `${r.ticket} is made, in the project ${p.project.name}. ${cloud ? "A window opens that starts the session in the cloud; it is followed there" : before ? "It begins when the one before it is done" : "An agent begins now, in a copy of the code"}. ${p.news}`;
@@ -1526,10 +1523,26 @@ function serve(background) {
     begin: async (b) => {
       if (!tools.length || !now().ready && Date.now() - looked > 4e3) await check();
       else if (Date.now() - looked > 6e4) void check();
-      const at = b.folder && await Promise.resolve(COMMANDS.project({ folder: b.folder })).catch(() => null), s = b.project ? shops.find((s2) => s2.id === b.project) : at || (shops.length === 1 ? shops[0] : b.folder ? void 0 : shops.find((s2) => s2.id === here));
-      need(!b.project || s, "This project is not here");
-      const files = s && s.settings === void 0 ? await offers(s.folder) : [];
-      return { project: s ?? null, known: shops.map((s2) => s2.id), files, needs: [...now().ready ? [] : ["programs"], ...shops.length ? [] : ["code"], ...files.length ? ["files"] : []] };
+      let s, why = "";
+      const asks = async (s2) => s2 && s2.settings === void 0 ? await offers(s2.folder) : [];
+      if (b.project) {
+        s = shops.find((s2) => s2.id === b.project);
+        need(s, "This project is not here");
+      } else if (b.folder) try {
+        need(!join5(text2(b.folder, 1e3)).startsWith(HOME), "This folder is an agent's copy");
+        s = await COMMANDS.project({ folder: b.folder });
+      } catch (e) {
+        why = e.message;
+      }
+      else {
+        for (const t of tickets.values()) if (!s && t.waits) {
+          const of = shops.find((s2) => s2.id === t.project);
+          if ((await asks(of)).length) s = of;
+        }
+        s ??= shops.find((s2) => s2.id === here) ?? shops[0];
+      }
+      const files = await asks(s);
+      return { project: s ?? null, why, known: shops.map((s2) => s2.id), files, needs: [...now().ready ? [] : ["programs"], ...shops.length ? [] : ["code"], ...files.length ? ["files"] : []] };
     },
     project: async (b) => {
       const f = text2(b.folder, 1e3).replace(/^"|"$/g, "");

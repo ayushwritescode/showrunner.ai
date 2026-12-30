@@ -27,7 +27,7 @@ async function there(): Promise<"nobody" | "other" | { version: string }> {
   catch (e) { return (e as any)?.cause?.code === "ECONNREFUSED" ? "nobody" : "other"; }
 }
 /** Asks the Showrunner that is running. */
-async function tell(what: string, body: object = {}): Promise<any> { const r = await fetch(`${FROM}/api/${what}`, { method: "POST", headers: { origin: FROM, cookie: `${COOKIE}=${KEY}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(60_000) }), a: any = await r.json(); need(r.ok, a?.error ?? "It did not work"); return a; }
+async function tell(what: string, body: object = {}): Promise<any> { const r = await fetch(`${FROM}/api/${what}`, { method: "POST", headers: { origin: FROM, cookie: `${COOKIE}=${KEY}`, "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(["pull", "ticket", "begin"].includes(what) ? 600_000 : 60_000) }), a: any = await r.json(); need(r.ok, a?.error ?? "It did not work"); return a; }
 const until = async (f: (w: Awaited<ReturnType<typeof there>>) => boolean, times = 100) => { for (let i = 0; i < times; i++) { const w = await there(); if (f(w)) return w; await new Promise(r => setTimeout(r, 200)); } return there(); };
 const quiet = () => !!process.env.SHOWRUNNER_QUIET || process.argv.includes("--no-open");
 /** Opens the page, in a window of its own if a browser here can do that, else as a tab. Says which. */
@@ -58,8 +58,8 @@ const LACKS: Record<string, string> = { programs: "a program or a sign-in", code
 const option = (a: string[], name: string) => { const i = a.indexOf(name); return i < 0 ? undefined : a.splice(i, 2)[1]; };
 /** Is everything there for a ticket in this folder? If not, a window opens that asks only for that. */
 async function prepared(project?: string): Promise<{ project: Shop | null; lacks: string; news: string }> {
-  const news = await running(), at = process.cwd(), b = await tell("begin", { ...(project ? { project } : at.startsWith(HOME) ? {} : { folder: at }) }).catch(e => { throw new Error(/before the update/.test(news) ? news : e.message); });
-  if (!b.needs.length) { need(b.project, `This folder is no Git repository. Add --project and one of: ${b.known.join(", ")}`); return { project: b.project, lacks: "", news }; }
+  const news = await running(), b = await tell("begin", project ? { project } : { folder: process.cwd() }).catch(e => { throw new Error(/before the update/.test(news) ? news : e.message); });
+  need(b.project || !b.known.length, `${b.why}. Go to the folder of the code, or add --project and one of: ${b.known.join(", ")}`); // never guess: an agent would build in the wrong code
   return { project: b.project, lacks: b.needs.map((n: string) => LACKS[n]).join(" and "), news };
 }
 const said = async (a: string[]) => { if (a.length) return a.join(" "); need(!process.stdin.isTTY, "Say what you want"); let s = ""; for await (const d of process.stdin.setEncoding("utf8")) s += d; return s; };
@@ -71,7 +71,7 @@ const press = (order: string) => async (a: string[]) => { const r = await rowOf(
 const CHAT: Record<string, (a: string[]) => Promise<string>> = {
   open: async () => { const p = await prepared(); return p.lacks ? `Set-up is open in ${await page()}. It still needs: ${p.lacks}. ${p.news}` : `Set-up is done, for the project ${p.project?.name}. Ask the user what should be built. ${p.news}`; },
   new: async a => { const cloud = a.includes("--cloud"), kind = option(a, "--kind"), project = option(a, "--project"), words = text(await said(a.filter(x => x !== "--cloud")), 40_000), [first = "", ...rest] = words.split("\n"); need(first, "Say what you want");
-    const p = await prepared(project); if (!p.project) return `No ticket was made: this folder is no Git repository. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
+    const p = await prepared(project); if (!p.project) return `No ticket was made: from this folder it is not clear which code is meant. Set-up is open in ${await page()} and asks for the code. After that, say it again with /showrunner`;
     const r = await tell("ticket", { project: p.project.id, title: first, text: [first.length > 200 ? first : "", ...rest].join("\n").trim(), kind, where: cloud ? "cloud" : "here", waits: !!p.lacks }), before = (await tell("state")).busy.filter((w: string) => w !== r.workflow).length;
     if (p.lacks) return `${r.ticket} is made, in the project ${p.project.name}. It begins by itself when set-up is done, which is open in ${await page()} and still needs: ${p.lacks}. ${p.news}`;
     return `${r.ticket} is made, in the project ${p.project.name}. ${cloud ? "A window opens that starts the session in the cloud; it is followed there" : before ? "It begins when the one before it is done" : "An agent begins now, in a copy of the code"}. ${p.news}`; },
@@ -156,8 +156,11 @@ const COMMANDS: Record<string, (b: any) => unknown | Promise<unknown>> = {
   "sign-in": b => { signIn(String(b.id)); return {}; },
   // What still stands before the first ticket. The page asks for this and nothing else, and the conversation waits for it.
   begin: async b => { if (!tools.length || (!now().ready && Date.now() - looked > 4000)) await check(); else if (Date.now() - looked > 60_000) void check();
-    const at = b.folder && await Promise.resolve(COMMANDS.project!({ folder: b.folder })).catch(() => null) as Shop | null, s = b.project ? shops.find(s => s.id === b.project) : at || (shops.length === 1 ? shops[0] : b.folder ? undefined : shops.find(s => s.id === here)); need(!b.project || s, "This project is not here");
-    const files = s && s.settings === undefined ? await offers(s.folder) : []; return { project: s ?? null, known: shops.map(s => s.id), files, needs: [...(now().ready ? [] : ["programs"]), ...(shops.length ? [] : ["code"]), ...(files.length ? ["files"] : [])] }; },
+    let s: Shop | undefined, why = ""; const asks = async (s?: Shop) => s && s.settings === undefined ? await offers(s.folder) : [];
+    if (b.project) { s = shops.find(s => s.id === b.project); need(s, "This project is not here"); }
+    else if (b.folder) try { need(!join(text(b.folder, 1000)).startsWith(HOME), "This folder is an agent's copy"); s = await COMMANDS.project!({ folder: b.folder }) as Shop; } catch (e) { why = (e as Error).message; }
+    else { for (const t of tickets.values()) if (!s && t.waits) { const of = shops.find(s => s.id === t.project); if ((await asks(of)).length) s = of; } s ??= shops.find(s => s.id === here) ?? shops[0]; } // the page: first whatever a ticket waits for
+    const files = await asks(s); return { project: s ?? null, why, known: shops.map(s => s.id), files, needs: [...(now().ready ? [] : ["programs"]), ...(shops.length ? [] : ["code"]), ...(files.length ? ["files"] : [])] }; },
   project: async b => { const f = text(b.folder, 1000).replace(/^"|"$/g, ""); need(f && existsSync(f), "This folder does not exist"); const s = await shopAt(f), old = shops.find(x => x.folder === s.folder); if (old) { here = old.id; say("state", null); return old; }
     const base = s.name.toLowerCase().replace(/[^a-z0-9._-]+/g, "-").replace(/^[^a-z0-9]+/, "") || "project"; let id = base, n = 1; while (shops.some(x => x.id === id)) id = `${base}-${++n}`; const x = { id, ...s }; shops.push(x); here = id; keepShops(); say("state", null); return x; },
   // Where this person used Claude Code before: only the names of folders are taken from its list.
