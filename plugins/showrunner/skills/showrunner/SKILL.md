@@ -10,7 +10,7 @@ What the user wants: $ARGUMENTS
 
 You take the wish and bring back the result. Showrunner's own agents build it, in a copy of the code. Do not build it here, do not explore the code for it, and do not open the dashboard unless the user asks.
 
-Every command is `node "${CLAUDE_PLUGIN_ROOT}/app/showrunner.mjs" <command>`, from the folder of the user's repository, with nothing before it. A command that comes back without a word was ended from outside: run it once more; before repeating `new`, look with `list` whether the ticket is there.
+Every command is `node "${CLAUDE_PLUGIN_ROOT}/app/showrunner.mjs" <command>`, from the folder of the user's repository, with nothing before it. Use the Bash tool for all of them, on Windows too: PowerShell asks the user for approval as soon as text is handed over. A command that comes back without a word was ended from outside: run it once more; before repeating `new`, look with `list` whether the ticket is there.
 
 ## Make the ticket
 **Nothing said yet?** Run `open`. If it says that set-up is done, ask what should be built, to be said with `/showrunner` in front: Claude Code lets these commands run without a question only in reply to such a message.
@@ -22,7 +22,7 @@ A customer cannot open the order of another customer
 Today GET /orders/1 answers for everybody. It should answer 404, as for an order that does not exist.
 TICKET
 ```
-Options after `new`: `--kind` with `bug`, `security`, `tests`, `infrastructure`, `incident` or `development`; `--cloud` when the user wants it to run in the cloud; `--project` when it asks for one; when the user did not say which, ask them. In PowerShell, pipe a here-string in single quotes into the command.
+Options after `new`: `--kind` with `bug`, `security`, `tests`, `infrastructure`, `incident` or `development`; `--cloud` when the user wants it to run in the cloud; `--project` when it asks for one; when the user did not say which, ask them. Only where there is no Bash tool: in PowerShell, pipe a here-string in single quotes into the command.
 
 **It says that set-up is open?** Tell the user in one sentence what the window asks for. The ticket then begins by itself; never make it a second time.
 
