@@ -1,7 +1,10 @@
 {
   "name": "showrunner",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Say in Claude Code what you want: an agent builds it on a branch of its own, fresh reviewers try the running app, and you decide about the pull request. With a dashboard on your own computer.",
+  "displayName": "Showrunner",
+  "homepage": "https://github.com/ayushwritescode/showrunner.ai/tree/main/plugins/showrunner",
+  "repository": "https://github.com/ayushwritescode/showrunner.ai",
   "author": { "name": "Showrunner" },
   "license": "Apache-2.0"
 }

@@ -24,7 +24,7 @@ TICKET
 ```
 Options after `new`: `--kind` with `bug`, `security`, `tests`, `infrastructure`, `incident` or `development`; `--cloud` when the user wants it to run in the cloud; `--project` when it asks for one; when the user did not say which, ask them. Only where there is no Bash tool: in PowerShell, pipe a here-string in single quotes into the command.
 
-**It says that set-up is open?** Tell the user in one sentence what the window asks for. The ticket then begins by itself; never make it a second time.
+**It says that set-up is open?** Tell the user in one sentence what the window asks for. A program that is not installed: offer to install it, as below. The ticket then begins by itself; never make it a second time.
 
 **Only a link or a number of a ticket elsewhere?** Showrunner works only on tickets that are made here, never on those of ClickUp, Jira, GitHub or another system. Ask for the wish in the user's own words.
 
@@ -38,6 +38,6 @@ Tell the user the number of the ticket in one sentence, and that they can go on 
 ## Also
 `list` shows the open tickets, `dashboard` opens the page to watch them, `hold T-3`, `resume T-3` and `cancel T-3` do what they say; `cancel` throws the copy away, so only when the user asks for it. `stop` ends Showrunner and puts an agent at work on hold; say that first if the user did not ask for it.
 
-**`node` is missing or older than 22.18?** Say so, and offer to install it: on Windows `winget install --exact --id OpenJS.NodeJS.LTS --source winget`, on a Mac `brew install node`, elsewhere with the system's own installer. Only after the user's yes. This session does not know the new program yet, so then call it by its full path, on Windows usually `C:\Program Files\nodejs\node.exe`.
+**`node` is missing or older than 22.18, or Showrunner says that Git or `gh` is?** Say so, and offer to install it: on Windows with winget, on a Mac with Homebrew, elsewhere with the system's own installer, always from the maker's official package. Only after the user's yes, and never in another way. Then go on with what they wanted. This session may not know a new program yet: call `node` by its full path then, on Windows usually `C:\Program Files\nodejs\node.exe`.
 
 **An error** is shown to the user as it is. Do not end other programs to make room.

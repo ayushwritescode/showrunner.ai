@@ -59,7 +59,7 @@ An agent that writes code also likes to say that it works. Showrunner does not t
 | Who sees it | Only you | The whole team, on the dashboard |
 | Ends with | A checked branch, and a pull request when you say yes | The change tested on staging and an open production request |
 | Learns from earlier tickets | No | Yes, inside each project |
-| Needs | Node 22.18 or newer, and Claude Code. It installs what is missing | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
+| Needs | Node 22.18 or newer, Git and Claude Code. Claude offers to install what is missing | Claude with cloud sessions, ClickUp, GitHub, Supabase ([other providers in development](#integrations)) |
 | Ready in | One plugin, one command | [A set-up in eight parts](docs/Set-up.md), by an administrator |
 
 Both use the same kind of reviewers and the same code rules, and a person releases in both. They share no data: a developer in a team with Cloud can still use Local for their own work.
@@ -98,13 +98,13 @@ And from then on, in the folder of your repository:
 ```
 /showrunner
 ```
-**The first time a window opens for the set-up,** and it shows only what is missing: a program, a sign-in, or which settings files the agent may have. One button does it at the service itself; Showrunner never sees a password. Nothing has to be connected and no key is needed. When it is done, close the window. It comes back only when something is missing again, or for another project that has settings files.
+**The first time a window opens for the set-up,** and it shows only what is missing: a sign-in, or which settings files the agent may have. You sign in at the service itself; Showrunner never sees a password. Nothing has to be connected and no key is needed. When it is done, close the window. It comes back only when something is missing again, or for another project that has settings files.
 
 **From then on you stay in Claude Code** and say what you want:
 ```
 /showrunner a customer can open the order of another customer; it should answer 404
 ```
-It needs [Node](https://nodejs.org) 22.18 or newer, and if that is missing, Claude offers to install it. **Codex and Antigravity: to be built.**
+It needs [Node](https://nodejs.org) 22.18 or newer. If that or Git is missing, Claude offers to install it and shows you the command first. **Codex and Antigravity: to be built.**
 
 Showrunner goes on running when you close the conversation. To end it, tell Claude to stop Showrunner.
 
@@ -155,22 +155,6 @@ Say that the ticket should run in the cloud. A window opens and starts a session
 - **An agent that is cut off goes on by itself,** twice at most. After that the ticket waits for you.
 - **Stopping Showrunner or the computer stops the agent.** The next start shows the ticket as on hold, and goes on when you say so.
 - To remove it, delete `.showrunner` in your home folder, and `git worktree prune` in your repository.
-
-### Only the reviewers
-You build in your own way and only want fresh eyes at the end? The plugin [Showrunner Reviewers](plugins/showrunner-reviewers/README.md) has the four reviewers without the rest: one tries every point on the running app, the others look at security, the database and AWS.
-
-It is in Claude's plugin directory as **Showrunner Reviewers**. In a terminal:
-```sh
-claude plugin install showrunner-reviewers@anthropic-plugin-directory
-```
-
-Or from this repository, inside a session of Claude Code:
-```
-/plugin marketplace add ayushwritescode/showrunner.ai
-/plugin install showrunner-reviewers@showrunner
-```
-
-Then ask for an independent review of your branch, or type `/showrunner-reviewers:review`. Codex and Antigravity: to be built.
 
 ## Showrunner Cloud: for teams
 You put a ticket into a list in ClickUp. Showrunner gives it to an engineer with free capacity and starts one Claude cloud session, which builds, reviews and tests it, brings it to staging, tests it there and opens the production request. The dashboard shows what happens and why.

@@ -1,4 +1,4 @@
-// The programs of others that Showrunner Local uses: whether they are here, how they are installed, how somebody signs in.
+// The programs of others that Showrunner Local uses: whether they are here, and how somebody signs in. It installs nothing: Claude offers that in the conversation, where the user sees the command.
 // Nothing goes through a shell. A ticket's text is never part of a command that a shell reads.
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
@@ -61,15 +61,14 @@ export function terminal(args: string[]): boolean {
 }
 
 export type ToolId = "git" | "claude" | "gh";
-export interface Tool { id: ToolId; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; /** what a person can type instead */ install?: string; signIn?: string }
-interface Known { id: ToolId; name: string; why: string; needed: boolean; install?: [string, string[]]; signIn?: string[]; signedIn?: () => Promise<boolean>; site: string }
-const WINGET = (id: string): [string, string[]] => ["winget", ["install", "--exact", "--id", id, "--source", "winget"]], BREW = (id: string): [string, string[]] => ["brew", ["install", id]];
+export interface Tool { id: ToolId; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; /** where to get it */ site: string; signIn?: string }
+interface Known { id: ToolId; name: string; why: string; needed: boolean; signIn?: string[]; signedIn?: () => Promise<boolean>; site: string }
 export const TOOLS: Known[] = [
-  { id: "git", name: "Git", why: "Keeps each ticket on a branch of its own", needed: true, site: "https://git-scm.com/downloads", ...(win ? { install: WINGET("Git.Git") } : mac ? { install: BREW("git") } : {}) },
-  { id: "claude", name: "Claude Code", why: "The agent that builds and reviews", needed: true, site: "https://claude.com/claude-code", install: ["npm", ["install", "-g", "@anthropic-ai/claude-code"]], signIn: ["auth", "login"],
+  { id: "git", name: "Git", why: "Keeps each ticket on a branch of its own", needed: true, site: "https://git-scm.com/downloads" },
+  { id: "claude", name: "Claude Code", why: "The agent that builds and reviews", needed: true, site: "https://claude.com/claude-code", signIn: ["auth", "login"],
     signedIn: async () => { try { return JSON.parse((await later("claude", ["auth", "status"], undefined, 20_000)).out).loggedIn === true; } catch { return false; } } },
-  { id: "gh", name: "GitHub", why: "Opens pull requests. Without it everything else still works", needed: false, site: "https://cli.github.com", ...(win ? { install: WINGET("GitHub.cli") } : mac ? { install: BREW("gh") } : {}),
+  { id: "gh", name: "GitHub", why: "Opens pull requests. Without it everything else still works", needed: false, site: "https://cli.github.com",
     signIn: ["auth", "login", "--web", "--hostname", "github.com", "--git-protocol", "https"], signedIn: async () => (await later("gh", ["auth", "status", "--hostname", "github.com"], undefined, 20_000)).ok },
 ];
 export const look = (): Promise<Tool[]> => Promise.all(TOOLS.map(async t => { const installed = !!find(t.id), [v, signedIn] = installed ? await Promise.all([later(t.id, ["--version"], undefined, 20_000), t.signedIn?.()]) : [null, false];
-  return { id: t.id, name: t.name, why: t.why, needed: t.needed, installed: installed && !!v?.ok, ...(v?.ok && { version: /\d+(?:\.\d+)+/.exec(v.out)?.[0] }), ...(t.signedIn && { signedIn: !!v?.ok && !!signedIn }), install: t.install ? [t.install[0], ...t.install[1]].join(" ") : t.site, ...(t.signIn && { signIn: [t.id, ...t.signIn].join(" ") }) }; }));
+  return { id: t.id, name: t.name, why: t.why, needed: t.needed, installed: installed && !!v?.ok, ...(v?.ok && { version: /\d+(?:\.\d+)+/.exec(v.out)?.[0] }), ...(t.signedIn && { signedIn: !!v?.ok && !!signedIn }), site: t.site, ...(t.signIn && { signIn: [t.id, ...t.signIn].join(" ") }) }; }));
