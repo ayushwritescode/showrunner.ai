@@ -39,7 +39,11 @@ export interface Picture { now: string; workspace: string; tickets: Ticket[]; en
   /** Every environment with its repositories. */
   environments: Record<string, string[]>;
   /** What earlier sessions learned, by project. */
-  lessons?: Record<string, Lesson[]> }
+  lessons?: Record<string, Lesson[]>;
+  /** Every ticket of the delivery list, also those with nothing to do now, such as one whose production request waits. */
+  all?: Ticket[] }
+/** Another open ticket of the same project, for the session that starts. */
+export interface Other { ticket: string; title: string; status: string; branch: string }
 export type Action =
   | { do: "launch"; key: string; ticket: string; engineer: string; route: string; claim: Claim; text: string; fields: Record<string, string | number>; events: FactoryEvent[] }
   | { do: "claim"; key: string; ticket: string; change: Partial<Claim>; events: FactoryEvent[] }
@@ -54,6 +58,12 @@ const live = (c: Claim) => c.state !== "released";
 /** A ticket that waits for a person keeps its session and its branch, but not its place: others go on meanwhile. Where it is not known whether a session runs, the place stays taken. */
 const waits = (t?: Ticket) => t?.status === "Needs attention" || t?.status === "On hold";
 const works = (c: Claim, tickets: Ticket[]) => live(c) && !(c.state === "running" && waits(tickets.find(t => t.id === c.ticket)));
+/** The open tickets of a project that already have a branch, the last begun first. */
+function beside(t: Ticket, all: Ticket[], claims: Claim[]): Other[] {
+  const last = (id: string) => claims.filter(c => c.ticket === id && c.project === t.project && !c.refused).sort((a, b) => b.attempt - a.attempt)[0];
+  return all.filter(o => o.id !== t.id && o.project === t.project && o.status !== "Released" && o.status !== "Cancelled").flatMap(o => { const c = last(o.id); return c ? [{ o, c }] : []; })
+    .sort((a, b) => Date.parse(b.c.at) - Date.parse(a.c.at)).slice(0, 10).map(({ o, c }) => ({ ticket: o.ref, title: redactLong(o.title, 200), status: o.status, branch: c.branch }));
+}
 const OCCUPIED = "Another ticket of this project is being worked on";
 const short = (s: string, n: number) => (s.length > n ? `${s.slice(0, n - 1)}…` : s);
 export const workflowId = (t: { ref: string; cycle: number }) => `wf-${t.ref}-${String(t.cycle).padStart(2, "0")}`;
@@ -173,10 +183,10 @@ export function plan(p: Picture): Action[] {
     const attempt = Math.max(0, ...earlier.map(c => c.attempt)) + 1, workflow = workflowId(t), e = pick.engineer;
     const before = cycle.at(-1) ?? (t.returned ? earlier.filter(c => !c.refused).at(-1) : undefined), key = `${p.workspace}/${t.id}/a${attempt}`;
     const claim: Claim = { key, ticket: t.id, ref: t.ref, workflow, cycle: t.cycle, attempt, engineer: e.id, project: project.id, weight: t.weight!, scope: t.scope!, state: "starting", branch: `claude/cu-${t.ref.toLowerCase()}-a${attempt}`, at: p.now };
-    const size = (s: string) => new TextEncoder().encode(s).length, experience = given(p.lessons?.[project.id] ?? [], p.now).map(l => ({ id: l.id, text: l.text, why: l.why }));
+    const size = (s: string) => new TextEncoder().encode(s).length, experience = given(p.lessons?.[project.id] ?? [], p.now).map(l => ({ id: l.id, text: l.text, why: l.why })), others = beside(t, p.all ?? p.tickets, claims);
     const write = () => JSON.stringify({ run: key, workflow, attempt: `a${attempt}`, ticket: t.ref, task: t.id, title: t.title, project: project.id, profile: project.profile, repos: project.repos, environment: want ?? "", environments: Object.keys(p.environments).filter(n => holds(p.environments[n]!, project.repos) && holds(p.environments[machine]!, p.environments[n]!)), environmentRepos: p.environments[machine], base: project.base, branch: claim.branch,
-      ...(before && { recoverFrom: before.branch }), scope: t.scope, correctionsUsed: t.corrections, tests: project.tests ?? "write", ...(t.urgent && { urgent: true }), ...(t.returned && { returned: t.returned }), criteria: t.criteria, description: t.description, ...(experience.length && { experience }) });
-    while (experience.length && size(write()) > MOST_TEXT) experience.pop(); // the ticket comes first
+      ...(before && { recoverFrom: before.branch }), scope: t.scope, correctionsUsed: t.corrections, tests: project.tests ?? "write", ...(t.urgent && { urgent: true }), ...(t.returned && { returned: t.returned }), criteria: t.criteria, description: t.description, ...(others.length && { others }), ...(experience.length && { experience }) });
+    while ((experience.length || others.length) && size(write()) > MOST_TEXT) experience.pop() ?? others.pop(); // the ticket comes first
     const text = write();
     if (size(text) > MOST_TEXT) { tell(t, "Needs attention", "The text of this ticket is too long for a session. Shorten it, nothing is cut off silently", { clearCommand: true }); continue; }
     claims.push(claim); // counts at once, so the next ticket in this list sees it

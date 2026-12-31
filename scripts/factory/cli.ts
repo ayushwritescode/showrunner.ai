@@ -11,6 +11,7 @@ import { forbidden, notToStaging, type Cleared } from "./guard.ts";
 import { install, renew } from "./install.ts";
 import { check as rules, report as ruleReport } from "./rules.ts";
 import { take } from "./take.ts";
+import { others, told, type Beside } from "./others.ts";
 import { summary, unsafe } from "./proof.ts";
 import { api, missing, notAccepted, onStaging, running, unchecked, waitFor, words, type Accepted } from "./handin.ts";
 
@@ -84,7 +85,12 @@ async function main(): Promise<number> {
       const said = taught(s.run).roles, quiet = ["Builder", ...Object.keys(s.reviews)].filter(r => !said.includes(r));
       const left = unchecked(s, staging), no = [(!a || a.run !== s.run) && "It was not handed in", left.no, quiet.length > 0 && `Nobody has said what this ticket taught ${quiet.join(", ")}. Hand it in with "learned", as step 13 says: a lesson with "by", or the role in "none"`].filter((x): x is string => !!x);
       if (!no.length) no.push(...await pushed(repoName(), s.branch, a!.head), ...await wanted());
-      if (refuse(no)) return 1; console.error(left.open ? `Open it as a draft (draft=true): ${left.open} of ${staging.criteria.length} points were not checked on staging` : "Open it as a normal request"); console.log(words(s, a!.summary, staging)); return 0; }
+      if (refuse(no)) return 1; console.error(left.open ? `Open it as a draft (draft=true): ${left.open} of ${staging.criteria.length} points were not checked on staging` : "Open it as a normal request");
+      let same: Beside[] = []; try { same = others(s, a!.head).filter(o => o.same.length); } catch { console.error("Whether other open tickets change the same files could not be looked up. Say so in the request"); }
+      console.log(words(s, a!.summary, staging, same)); return 0; }
+    case "others": { // the other open tickets of the project and what they change. Only information: it never stops the work
+      const s = state(); if (!s) throw new Error("No ticket has begun in this session");
+      try { console.log(told(s, others(s))); } catch { console.log("What the other open tickets change could not be looked up. Go on without it"); } return 0; }
     case "opened": { // opened <link>: the production request is there. This gives the place to the next ticket
       const s = state(), url = args[0] ?? "", repo = repoName(); if (!s || !new RegExp(`^https://github\\.com/${repo.replace(/[.]/g, "\\.")}/pull/\\d+$`, "i").test(url)) throw new Error("Needs a ticket and the link of its production request");
       tell(report("production_pr.opened", { run: s.now, data: { approval: "pending", url, revision: accepted()?.head } })); if ((await check(undefined, undefined, url)).go === "unknown") console.error("The dispatcher was not told. GitHub tells it as well"); await flush(); return 0; }

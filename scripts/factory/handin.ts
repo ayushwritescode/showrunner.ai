@@ -2,6 +2,7 @@
 import { execFileSync } from "node:child_process";
 import { block } from "../../contracts/notes.ts";
 import { triesTheApp } from "../../contracts/roles.ts";
+import { few, type Beside } from "./others.ts";
 import { MOST_ROUNDS, type State } from "./progress.ts";
 
 /** GitHub as the session's own sign-in sees it. A test puts its own GitHub on this machine in that place. */
@@ -48,14 +49,15 @@ export async function onStaging(s: State, a: Accepted | null, repo: string): Pro
 
 const plain = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
 /** What a person reads in a request: the points of the ticket and what showed them. The last line tells the dispatcher which run it is. */
-export function words(s: State, summary: any, staging?: any): string {
+export function words(s: State, summary: any, staging?: any, beside: Beside[] = []): string {
   const seen = new Map<string, any>((staging?.criteria ?? []).map((k: any) => [String(k.id), k])), at = (k: any) => seen.get(String(k.id)), open: any[] = staging ? summary.criteria.filter((k: any) => at(k)?.result !== "met") : [], shown = summary.criteria.filter((k: any) => !open.includes(k)), name = (k: any) => `- **${plain(k.text) || k.id}**`;
   return [`Ticket ${s.ticket}. ${staging ? `${shown.length} of ${summary.criteria.length} points were seen working on staging by the agents.` : "Tested by the agents on the running app:"}`, "",
     // What nobody saw there comes first: that is what a person decides on.
     ...(open.length ? ["**Not checked on staging.** Nothing failed, but these points could not be tried there. Before staging, their automated tests passed. Whoever merges decides whether that is enough:", "", ...open.map(k => `${name(k)}\n  Why not: ${plain(at(k)?.seen)}`), "", ...(shown.length ? ["**Seen on staging**", ""] : [])] : []),
     ...shown.map((k: any) => `${name(k)}${staging ? `\n  Seen on staging: ${plain(at(k)?.seen)}` : ""}`), "",
     `Automated tests: ${summary.tests.passed} passed, ${summary.tests.failed} failed.${summary.absent?.length ? ` This repository has no ${summary.absent.join(" and ")} tests yet.` : ""} Accepted${staging ? " before staging" : ""} by: ${Object.keys(s.reviews).join(", ")}. Rounds of corrections: ${s.used + s.corrections.length}.`,
-    ...(staging?.deployment ? [`On staging since [this deployment](${staging.deployment}).`] : []), "", block("run", { run: s.run })].join("\n");
+    ...(staging?.deployment ? [`On staging since [this deployment](${staging.deployment}).`] : []), "",
+    ...(beside.length ? ["**Other open tickets change the same files.** Merge one of them first; the other may then have to be adjusted:", "", ...beside.map(o => `- **${plain(o.ticket)}: ${plain(o.title)}** (${o.branch}): ${few(o.same, 10)}`), ""] : []), block("run", { run: s.run })].join("\n");
 }
 
 /** What staging runs now, read from the runs of its deployment workflow. */

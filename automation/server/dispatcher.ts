@@ -146,7 +146,7 @@ async function assign(d: Deps, holder: string, settings: any, began: number): Pr
   // Only for people to look at, so work goes on when it fails.
   await d.seats(engineers.map(e => ({ ...e, missing: noKey(d, e, projects, settings.environments) }))).catch((e: Error) => d.log(`The list of seats was not written: ${e.message}`));
   const of = (id: string) => tickets.find(t => t.id === id), project = (id: string) => of(id)?.project ?? claims.find(c => c.ticket === id)?.project, was = (id: string) => (of(id)?.unasked ? undefined : of(id)?.command);
-  const actions = plan({ now: iso(d), workspace: settings.workspace, tickets, engineers, claims, projects, environments: settings.environments, lessons: s.lessons });
+  const actions = plan({ now: iso(d), workspace: settings.workspace, tickets, engineers, claims, projects, environments: settings.environments, lessons: s.lessons, all: list.map(readTicket) });
   for (const a of actions) {
     if (a.do === "launch") { if (d.now() - began > BUDGET) return true; 
       // The seat rests now. Plan anew at once, so that a seat with room takes the ticket instead of the next wake-up. Each round rests one more seat, so it ends.

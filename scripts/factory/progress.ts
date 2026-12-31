@@ -8,12 +8,13 @@ import { join } from "node:path";
 import { problem, type FactoryEvent } from "../../contracts/events.ts";
 import { redact } from "../../contracts/redact.ts";
 import { judges } from "../../contracts/roles.ts";
+import type { Other } from "../../automation/dispatch.ts";
 
 /** No rule of the work: it only ends a session that turns in circles. */
 export const MOST_ROUNDS = 6;
 export const home = () => process.env.FACTORY_HOME ?? join(homedir(), ".factory");
 const file = (n: string) => join(home(), n);
-export interface State { project?: string; run: string; workflow: string; attempt: string; ticket: string; scope: number; base: string; branch: string; /** the branch of an earlier attempt, whose work may be on staging already */ recoverFrom?: string; vm: string; seq: number; corrections: string[]; used: number; lost: number; beat: number; now: string; roles: Record<string, string>; reviews: Record<string, { revision: string; verdict: string }>; findings: Record<string, string>; /** what was tried, per step: the point and its result */ seen?: Record<string, Record<string, string>>; /** per round: what it is for, who builds in it, and whether that was reported as finished */ rounds?: Record<string, { purpose: string; builder?: string; built?: boolean }>; repo?: string; heads?: Record<string, string>; /** where this run reports, and the key that is good for this run only */ report?: { address: string; key: string } }
+export interface State { project?: string; run: string; workflow: string; attempt: string; ticket: string; scope: number; base: string; branch: string; /** the branch of an earlier attempt, whose work may be on staging already */ recoverFrom?: string; /** the other open tickets of the project when this one started */ others?: Other[]; vm: string; seq: number; corrections: string[]; used: number; lost: number; beat: number; now: string; roles: Record<string, string>; reviews: Record<string, { revision: string; verdict: string }>; findings: Record<string, string>; /** what was tried, per step: the point and its result */ seen?: Record<string, Record<string, string>>; /** per round: what it is for, who builds in it, and whether that was reported as finished */ rounds?: Record<string, { purpose: string; builder?: string; built?: boolean }>; repo?: string; heads?: Record<string, string>; /** where this run reports, and the key that is good for this run only */ report?: { address: string; key: string } }
 const MOST_KEPT = 2000, LOCK_WAIT = Number(process.env.FACTORY_LOCK_WAIT ?? 10_000);
 const pause = (ms: number) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -53,7 +54,7 @@ export function begin(text: string): State {
   for (const k of ["run", "workflow", "attempt", "ticket", "branch", "base"]) if (typeof p[k] !== "string" || !p[k]) throw new Error(`The assignment has no "${k}"`);
   if (old?.run === p.run) return old!;
   mkdirSync(home(), { recursive: true }); rmSync(file("spool.jsonl"), { force: true }); for (const f of readdirSync(home())) if (f.startsWith("missed-")) rmSync(file(f), { force: true });
-  const s: State = { ...(typeof p.project === "string" && { project: p.project }), run: p.run, workflow: p.workflow, attempt: p.attempt, ticket: p.ticket, scope: Number(p.scope), base: p.base, branch: p.branch, ...(typeof p.recoverFrom === "string" && { recoverFrom: p.recoverFrom }), vm: machine(), seq: 0, corrections: [], used: Number(p.correctionsUsed) || 0, lost: 0, beat: 0, now: "r1", roles: {}, reviews: {}, findings: {}, repo: code()?.top, heads: {}, ...(typeof p.report?.address === "string" && typeof p.report.key === "string" && { report: { address: p.report.address, key: p.report.key } }) };
+  const s: State = { ...(typeof p.project === "string" && { project: p.project }), run: p.run, workflow: p.workflow, attempt: p.attempt, ticket: p.ticket, scope: Number(p.scope), base: p.base, branch: p.branch, ...(typeof p.recoverFrom === "string" && { recoverFrom: p.recoverFrom }), ...(Array.isArray(p.others) && { others: p.others.filter((o: any) => /^claude\/[a-z0-9][a-z0-9-]*$/.test(o?.branch)).map((o: any) => ({ ticket: String(o.ticket), title: String(o.title), status: String(o.status), branch: o.branch })) }), vm: machine(), seq: 0, corrections: [], used: Number(p.correctionsUsed) || 0, lost: 0, beat: 0, now: "r1", roles: {}, reviews: {}, findings: {}, repo: code()?.top, heads: {}, ...(typeof p.report?.address === "string" && typeof p.report.key === "string" && { report: { address: p.report.address, key: p.report.key } }) };
   put("state.json", JSON.stringify(s));
   report("attempt.started", { data: { ticket: s.ticket, vm: s.vm, scope: String(s.scope), ...(typeof p.title === "string" && p.title && { title: p.title.slice(0, 200) }) } });
   return s;

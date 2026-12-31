@@ -10,6 +10,15 @@ const engineer = (id: string, more: Partial<Engineer> = {}): Engineer => ({ id, 
 const picture = (more: Partial<Picture> = {}): Picture => ({ now: NOW, workspace: "w1", tickets: [], engineers: [engineer("u1"), engineer("u2")], claims: [], projects: [{ id: "shop", repos: ["o/shop"], base: "release", profile: "shop", atOnce: 10 }, { id: "trips", repos: ["o/trips"], base: "release", profile: "trips" }], environments: { shop: ["o/shop"], trips: ["o/trips"], all: ["O/Shop", "o/trips"] }, ...more });
 const starts = (a: Action[]) => a.filter(x => x.do === "launch");
 const words = (a: Action[]) => a.filter(x => x.do === "ticket").map(x => x.status);
+test("a session is told of the other open tickets of its project that have a branch", () => {
+  const claim = (id: string, attempt: number, more: Partial<Claim> = {}): Claim => ({ key: `w1/${id}/a${attempt}`, ticket: id, ref: `DEM-${id}`, workflow: `wf-DEM-${id}-01`, cycle: 1, attempt, engineer: "u1", project: "shop", weight: 1, scope: 1, state: "released", branch: `claude/cu-dem-${id}-a${attempt}`, at: `2026-12-2${attempt}T08:00:00.000Z`, ...more });
+  const idle = (id: string, status: string, more: Partial<Ticket> = {}) => ticket(id, { status, command: undefined, ...more }), me = ticket("1");
+  const all = [me, idle("2", "Production PR", { title: "Sort the list, key=hunter2hunter2" }), idle("3", "Cancelled"), idle("4", "Released"), idle("5", "Queued"), idle("6", "Production PR", { project: "trips" }), idle("7", "Needs attention")];
+  const claims = [claim("1", 1), claim("2", 1), claim("2", 2), claim("2", 3, { refused: NOW }), claim("3", 1), claim("4", 1), claim("6", 1, { project: "trips" }), claim("7", 1)];
+  const told = JSON.parse((starts(plan(picture({ tickets: [me], all, claims })))[0] as any).text).others; assert.deepEqual(told.map((o: any) => [o.ticket, o.status, o.branch]), [["DEM-2", "Production PR", "claude/cu-dem-2-a2"], ["DEM-7", "Needs attention", "claude/cu-dem-7-a1"]]);
+  assert.equal(JSON.parse((starts(plan(picture({ tickets: [me], all: [me] })))[0] as any).text).others, undefined);
+  const long = ticket("1", { description: "x".repeat(59_400) }), full = JSON.parse((starts(plan(picture({ tickets: [long], all: [long, ...all.slice(1)].map(t => ({ ...t, title: "y".repeat(200) })), claims })))[0] as any).text); assert.equal(full.description.length, 59_400); assert.ok((full.others?.length ?? 0) < 2); // the ticket comes first
+});
 /** Make's data store, as documented: adding a key that exists is an error. */
 function store() {
   const m = new Map<string, Claim>();

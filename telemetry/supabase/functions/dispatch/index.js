@@ -340,6 +340,13 @@ var UNSURE = "It is not known whether the session began. Look for it in Claude. 
 var live = (c) => c.state !== "released";
 var waits = (t) => t?.status === "Needs attention" || t?.status === "On hold";
 var works = (c, tickets) => live(c) && !(c.state === "running" && waits(tickets.find((t) => t.id === c.ticket)));
+function beside(t, all, claims) {
+  const last = (id2) => claims.filter((c) => c.ticket === id2 && c.project === t.project && !c.refused).sort((a, b) => b.attempt - a.attempt)[0];
+  return all.filter((o) => o.id !== t.id && o.project === t.project && o.status !== "Released" && o.status !== "Cancelled").flatMap((o) => {
+    const c = last(o.id);
+    return c ? [{ o, c }] : [];
+  }).sort((a, b) => Date.parse(b.c.at) - Date.parse(a.c.at)).slice(0, 10).map(({ o, c }) => ({ ticket: o.ref, title: redactLong(o.title, 200), status: o.status, branch: c.branch }));
+}
 var OCCUPIED = "Another ticket of this project is being worked on";
 var short = (s, n) => s.length > n ? `${s.slice(0, n - 1)}…` : s;
 var workflowId = (t) => `wf-${t.ref}-${String(t.cycle).padStart(2, "0")}`;
@@ -499,7 +506,7 @@ function plan(p) {
     const attempt = Math.max(0, ...earlier.map((c) => c.attempt)) + 1, workflow = workflowId(t), e = pick.engineer;
     const before = cycle.at(-1) ?? (t.returned ? earlier.filter((c) => !c.refused).at(-1) : void 0), key = `${p.workspace}/${t.id}/a${attempt}`;
     const claim = { key, ticket: t.id, ref: t.ref, workflow, cycle: t.cycle, attempt, engineer: e.id, project: project.id, weight: t.weight, scope: t.scope, state: "starting", branch: `claude/cu-${t.ref.toLowerCase()}-a${attempt}`, at: p.now };
-    const size = (s) => new TextEncoder().encode(s).length, experience = given(p.lessons?.[project.id] ?? [], p.now).map((l) => ({ id: l.id, text: l.text, why: l.why }));
+    const size = (s) => new TextEncoder().encode(s).length, experience = given(p.lessons?.[project.id] ?? [], p.now).map((l) => ({ id: l.id, text: l.text, why: l.why })), others = beside(t, p.all ?? p.tickets, claims);
     const write = () => JSON.stringify({
       run: key,
       workflow,
@@ -523,9 +530,10 @@ function plan(p) {
       ...t.returned && { returned: t.returned },
       criteria: t.criteria,
       description: t.description,
+      ...others.length && { others },
       ...experience.length && { experience }
     });
-    while (experience.length && size(write()) > MOST_TEXT) experience.pop();
+    while ((experience.length || others.length) && size(write()) > MOST_TEXT) experience.pop() ?? others.pop();
     const text3 = write();
     if (size(text3) > MOST_TEXT) {
       tell(t, "Needs attention", "The text of this ticket is too long for a session. Shorten it, nothing is cut off silently", { clearCommand: true });
@@ -1741,7 +1749,7 @@ async function assign(d, holder, settings, began) {
   const projects2 = s.projects.map((p) => ({ id: p.project, repos: [p.repo], base: p.base, profile: p.profile, tests: p.tests, atOnce: p.at_once, ...p.environment && { environment: p.environment }, ...p.engineers && { engineers: p.engineers } }));
   await d.seats(engineers.map((e) => ({ ...e, missing: noKey(d, e, projects2, settings.environments) }))).catch((e) => d.log(`The list of seats was not written: ${e.message}`));
   const of = (id2) => tickets.find((t) => t.id === id2), project = (id2) => of(id2)?.project ?? claims.find((c) => c.ticket === id2)?.project, was = (id2) => of(id2)?.unasked ? void 0 : of(id2)?.command;
-  const actions = plan({ now: iso2(d), workspace: settings.workspace, tickets, engineers, claims, projects: projects2, environments: settings.environments, lessons: s.lessons });
+  const actions = plan({ now: iso2(d), workspace: settings.workspace, tickets, engineers, claims, projects: projects2, environments: settings.environments, lessons: s.lessons, all: list2.map(readTicket) });
   for (const a of actions) {
     if (a.do === "launch") {
       if (d.now() - began > BUDGET) return true;

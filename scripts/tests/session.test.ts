@@ -211,3 +211,18 @@ test("the scripts: revision, required tests, original result, and only this tick
   writeFileSync(join(at, "profile.env"), "PROFILE=demo\nPATH=/evil\n"); assert.notEqual(sh("up.sh").code, 0);
   git("remote", "set-url", "origin", "https://github.com/o/Unknown"); assert.match(sh("up.sh").err, /has no test set-up/);
 });
+test("a session sees what the other open tickets change, in a shallow copy too, and merged work is gone from the list", async () => {
+  const hub = join(dir, "hub.git"), far = join(dir, "far"), near = join(dir, "near"), at = (where: string) => (...a: string[]) => execFileSync("git", ["-C", where, "-c", "user.name=t", "-c", "user.email=t@example.com", "-c", "core.autocrlf=false", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  execFileSync("git", ["init", "-q", "--bare", "-b", "main", hub]); execFileSync("git", ["init", "-q", "-b", "main", far]); const g = at(far), put = (f: string, t: string, m: string) => { writeFileSync(join(far, f), t); g("add", "-A"); g("commit", "-qm", m); };
+  g("remote", "add", "origin", hub); put("list.js", "1\n2\n3\n", "one"); put("other.js", "1\n", "two"); const start = g("rev-parse", "HEAD");
+  const branch = (n: number, f: string, t: string) => { g("checkout", "-q", "-B", `claude/cu-dem-${n}-a1`, start); put(f, t, `DEM-${n}`); };
+  branch(2, "list.js", "1\n2\n3\nsorted\n"); branch(3, "done.js", "x\n"); g("checkout", "-q", "main"); g("merge", "-q", "--squash", "claude/cu-dem-3-a1"); g("commit", "-qm", "DEM-3 merged by a person"); g("push", "-q", "origin", "--all");
+  execFileSync("git", ["clone", "-q", "--depth", "1", "--single-branch", `file:///${hub.replaceAll("\\", "/").replace(/^\//, "")}`, near]); const n = at(near); n("checkout", "-qb", PAYLOAD.branch);
+  const look = async () => { const r = await new Promise<{ code: number; out: string }>(ok => execFile(process.execPath, [TOOL, "others"], { env: env(), cwd: near }, (e, out) => ok({ code: e ? Number((e as any).code) : 0, out }))); assert.equal(r.code, 0); return r.out; };
+  const other = (n: number) => ({ ticket: `DEM-${n}`, title: `Work ${n}`, status: "Production PR", branch: `claude/cu-dem-${n}-a1` });
+  await run(["begin"], JSON.stringify({ ...PAYLOAD, others: [other(2), other(3), other(4), { ...other(5), branch: "--upload-pack=x" }] }));
+  const first = await look(); assert.match(first, /- DEM-2 \(Production PR\): Work 2\n  branch claude\/cu-dem-2-a1, changes list\.js\n/); assert.doesNotMatch(first, /DEM-[345]|You change/); // merged, never pushed, and no branch of ours
+  assert.match(n("diff", "refs/remotes/origin/main...refs/remotes/origin/claude/cu-dem-2-a1", "--", "list.js"), /\+sorted/); // the command that it names works
+  writeFileSync(join(near, "list.js"), "1\n2\n3\nfiltered\n"); n("commit", "-qam", "DEM-1"); assert.match(await look(), /You change the same: list\.js/);
+  n("remote", "set-url", "origin", join(dir, "gone")); assert.match(await look(), /could not be looked up/); // never in the way
+});
