@@ -14,7 +14,7 @@ test("an agent that is cut off goes on by itself, but not for ever", async () =>
 
 test("a question waits for an answer, and the same conversation goes on with it", async () => {
   const w = await ticket("ASK about orders"); await at(w, "Needs attention"); assert.match((await call("more", { workflow: w })).said, /cancelled orders/);
-  assert.equal((await call("answer", { workflow: w, words: "Yes, show them" })).code, 200); await at(w, "Production PR"); const c = calls().at(-1); assert.ok(c.args.includes("--resume")); assert.equal(c.words, "Yes, show them"); assert.equal((await row(w)).attempt, 2); assert.equal((await row(w)).incomplete, false);
+  assert.equal((await call("answer", { workflow: w, words: "Yes, show them" })).code, 200); await at(w, "Production PR"); const c = calls().at(-1); assert.ok(c.args.includes("--resume")); assert.equal(c.words.split("\n\nOther open tickets")[0], "Yes, show them"); assert.equal((await row(w)).attempt, 2); assert.equal((await row(w)).incomplete, false);
 });
 
 test("a crash is said, one ticket runs at a time, and stop ends everything that it started", async () => {

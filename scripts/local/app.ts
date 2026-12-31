@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 import { KINDS, type Kind } from "../../contracts/events.ts";
 import type { Order, Summary } from "../../apps/explorer/src/source.ts";
 import { add, events, hear, HOME, keep, keepShops, make, place, say, shops, state, stateOf, summary, tickets, write, type Shop, type Ticket } from "./store.ts";
-import { busy, hold, open, opened, output, PLUGIN, pump, recover, shopAt, stopAll, tidy, want } from "./run.ts";
+import { busy, hold, open, opened, output, overlaps, PLUGIN, pump, recover, shopAt, stopAll, tidy, want } from "./run.ts";
 import { offers } from "./settings.ts";
 import { find, later, look, surroundings, terminal, TOOLS, windowed, type Tool } from "./tools.ts";
 
@@ -80,7 +80,7 @@ const CHAT: Record<string, (a: string[]) => Promise<string>> = {
   /** Comes back when a person is needed for the ticket. */
   wait: async a => {
     for (;;) { const r = await rowOf(a[0]), m = await tell("more", { workflow: r.workflow }), lacks = m.missing.length ? `\nNot in the agent's copy: ${m.missing.join("; ")}` : "";
-      if (r.state === "Production PR") return `${r.ticket} is checked and ready. Nothing is pushed yet. Branch: ${m.branch}${m.folder ? `, in ${m.folder}` : ""}${m.pull ? `\nPull request: ${m.pull}` : ""}${lacks}\n\n${m.request ?? ""}`;
+      if (r.state === "Production PR") return `${r.ticket} is checked and ready. Nothing is pushed yet. Branch: ${m.branch}${m.folder ? `, in ${m.folder}` : ""}${m.pull ? `\nPull request: ${m.pull}` : ""}${lacks}${m.overlaps.map((o: { ticket: string; title: string; files: string[] }) => `\n${o.ticket} is open too and changes the same files: ${o.files.join(", ")}. Its title: ${o.title}`).join("")}\n\n${m.request ?? ""}`;
       if (r.state === "Needs attention") return `${r.ticket} waits for the user. ${m.reason ?? ""}${lacks}${m.said && m.said !== m.reason ? `\nThe agent said last:\n${m.said}` : ""}`;
       if (["On hold", "Released", "Cancelled"].includes(r.state)) return `${r.ticket}: ${r.state}. ${m.reason ?? ""}`; if (m.where === "cloud" && r.state === "Building") return `${r.ticket} runs in the cloud. Follow it at https://claude.ai/code`; await pause(2000); } },
   answer: async a => { const n = a.shift(), r = await rowOf(n); await tell("answer", { workflow: r.workflow, words: await said(a) }); return `${r.ticket} goes on`; },
@@ -135,7 +135,7 @@ let looking: Promise<Tool[]> | null = null;
 const check = () => looking ??= look().then(l => { const was = JSON.stringify(tools); tools = l; looked = Date.now(); if (JSON.stringify(l) !== was) say("state", null); void due(); return l; }).finally(() => { looking = null; });
 const now = () => ({ projects: shops, here, tools, busy: [...tickets.keys()].filter(busy), ready: tools.length > 0 && tools.filter(t => t.needed).every(t => t.installed && t.signedIn !== false) });
 const ticketOf = (b: any): Ticket => { const t = tickets.get(String(b.workflow ?? "")); need(t, "This ticket is not here"); return t; };
-const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, reason: events.get(t.workflow)?.findLast(e => e.type === "workflow.state")?.data.reason ?? null, missing: t.missing ?? [], request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
+const more = (t: Ticket) => ({ workflow: t.workflow, text: t.text, where: t.where, branch: t.branch, folder: existsSync(t.folder) ? t.folder : null, said: t.said ?? null, reason: events.get(t.workflow)?.findLast(e => e.type === "workflow.state")?.data.reason ?? null, missing: t.missing ?? [], overlaps: overlaps(t), request: t.request ?? null, pull: t.pull ?? null, github: !!shops.find(s => s.id === t.project)?.github, output: output(t), waits: !!t.wants });
 
 function signIn(id: string) { const t = TOOLS.find(t => t.id === id); need(t?.signIn && find(id), "Install it first"); need(terminal([ME, "sign-in", id]), `No window could be opened. Type this in a terminal: ${id} ${t.signIn.join(" ")}`);
   let n = 0; const wait = setInterval(async () => { if (++n > 60 || (await check()).find(x => x.id === id)?.signedIn) clearInterval(wait); }, 5000); wait.unref(); }

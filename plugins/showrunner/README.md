@@ -61,6 +61,7 @@ Showrunner has no server on the internet, collects nothing and sends nothing to 
 Tickets, their history and the copies lie in the folder `.showrunner` in your home folder until you delete it. That is the whole privacy policy: nothing is collected, so nothing is kept or passed on.
 
 ## Good to know
+- Tickets run one after another. Each agent is told which other tickets of the project are open and which files they change. If two change the same file, Claude says so before you open the pull request.
 - It works only on tickets that you make with `/showrunner`, never on those of ClickUp, Jira, Linear or GitHub.
 - It is a careful second look, not a guarantee. A person decides about merging.
 - Tried with whole tickets on Windows. Mac and Linux: not yet with a whole ticket from the conversation.

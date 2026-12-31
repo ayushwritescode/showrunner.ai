@@ -9,7 +9,7 @@ interface Project { id: string; name: string; folder: string; base: string; gith
 interface Offer { name: string; live: boolean }
 interface Tool { id: string; name: string; why: string; needed: boolean; installed: boolean; version?: string; signedIn?: boolean; site: string }
 interface State { projects: Project[]; here?: string; tools: Tool[]; busy: string[]; ready: boolean }
-interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; missing: string[]; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
+interface More { text: string; where: "here" | "cloud"; branch: string; folder: string | null; said: string | null; missing: string[]; overlaps: { ticket: string; title: string; files: string[] }[]; request: string | null; pull: string | null; github: boolean; output: string[]; waits: boolean }
 
 function useLocal() {
   const [s, set] = useState<State | null>(null), [no, setNo] = useState("");
@@ -120,6 +120,7 @@ export function Panel({ row }: { row: Summary }) {
       <p className="line"><a className="button" href="https://claude.ai/code" target="_blank" rel="noreferrer"><Brand name="claude" />Open Claude</a><button disabled={!!busy} onClick={() => void act("news", async () => setNews((await go("news")).news))}>Is there a pull request?</button>{news && <span role="status">{news}</span>}</p></section>}
     {m.request && m.where === "here" && <section className="card"><h2>{m.pull ? "The pull request is open" : "Checked and ready"}</h2>
       {!m.pull && <p>Every point was tried by a reviewer who did not build it. Look at the change on the branch <code>{m.branch}</code>{m.folder && <> in <code>{m.folder}</code></>}.</p>}
+      {m.overlaps.map(o => <p key={o.ticket}><b>{o.ticket}, {o.title},</b> is open too and changes the same files: {o.files.map((f, i) => <span key={f}>{i > 0 && ", "}<code>{f}</code></span>)}. Merge one of them first; the other may then have to be adjusted.</p>)}
       <p className="line">{m.pull ? <a className="button main" href={m.pull} target="_blank" rel="noreferrer"><Brand name="github" />Open it on GitHub</a> : m.github && <button className="main" disabled={!!busy} onClick={() => void act("pull", async () => { const r = await go("pull"); if (r.byHand) setHand(r.url); })}><Brand name="github" />{busy === "pull" ? "Pushing…" : "Push and open pull request"}</button>}
         <button onClick={() => void navigator.clipboard.writeText(m.request!).then(() => setCopied(true))}>{copied ? "Copied" : "Copy the text"}</button>{row.state !== "Released" && <button disabled={!!busy} onClick={() => void act("finish", () => go("finish"))}>It is merged</button>}</p>
       {hand && !m.pull && <p role="status">The branch is on GitHub. Copy the text, then <a href={hand} target="_blank" rel="noreferrer">create the pull request there</a>. With GitHub's program, under Set-up, this button does it all.</p>}

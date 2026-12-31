@@ -32450,6 +32450,17 @@ function Panel({ row }) {
 						m.folder && /* @__PURE__ */ import_jsx_runtime.jsxs(import_jsx_runtime.Fragment, { children: [" in ", /* @__PURE__ */ import_jsx_runtime.jsx("code", { children: m.folder })] }),
 						"."
 					] }),
+					m.overlaps.map((o) => /* @__PURE__ */ import_jsx_runtime.jsxs("p", { children: [
+						/* @__PURE__ */ import_jsx_runtime.jsxs("b", { children: [
+							o.ticket,
+							", ",
+							o.title,
+							","
+						] }),
+						" is open too and changes the same files: ",
+						o.files.map((f, i) => /* @__PURE__ */ import_jsx_runtime.jsxs("span", { children: [i > 0 && ", ", /* @__PURE__ */ import_jsx_runtime.jsx("code", { children: f })] }, f)),
+						". Merge one of them first; the other may then have to be adjusted."
+					] }, o.ticket)),
 					/* @__PURE__ */ import_jsx_runtime.jsxs("p", {
 						className: "line",
 						children: [
